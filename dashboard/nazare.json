@@ -1,0 +1,12 @@
+{
+  "uid": "nazare-heat",
+  "title": "Nazare heat - live",
+  "tags": ["nazare", "sic"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": { "list": [] },
+  "panels": []
+}

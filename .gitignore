@@ -1,0 +1,10 @@
+token.env
+secrets/admin-token.json
+evidence/*.tmp
+__pycache__/
+*.pyc
+.venv/
+
+# Windows / OneDrive
+desktop.ini
+Thumbs.db
