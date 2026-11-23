@@ -1,0 +1,220 @@
+% =====================================================================================
+% Relatório — SIC 2026/27 — Nazaré big-wave telemetry
+% Limite: 8 páginas em PDF (inclui tudo). Compilar:  cd report ; latexmk -pdf relatorio.tex
+%
+% Convenções do rascunho:
+%   \todo{...}   nota interna (vermelho). Antes de entregar: \renewcommand{\todo}[1]{} e confirmar que nada falta.
+%   \resp{...}   quem escreve a secção.
+%   Cada DDR ~ 1/4 de página: Escolha -- Alternativas -- Justificação (com fonte) -- Evidência.
+% =====================================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}{../evidence/}}
+\setlist{nosep}
+\setlength{\parskip}{2pt}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+\newcommand{\resp}[1]{\textcolor{blue}{\small(#1)}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Uma entrada do Design Decision Register
+%   \ddr{ID}{Título}{Escolha}{Alternativas}{Justificação}{Evidência}
+\newcommand{\ddr}[6]{%
+  \subsection*{#1 --- #2}
+  \textbf{Escolha.} #3\par
+  \textbf{Alternativas.} #4\par
+  \textbf{Justificação.} #5\par
+  \textbf{Evidência.} #6\par}
+
+\title{Telemetria em tempo real para uma competição de ondas gigantes na Nazaré\\
+  \large Sistemas de Informação na Cloud --- Trabalho Prático 2026/27}
+\author{Emerson Neto (n.º \todo{número}) \and Gonçalo \todo{apelido} (n.º \todo{número})}
+\date{Dezembro de 2026}
+
+\begin{document}
+\maketitle
+
+% -------------------------------------------------------------------------------------
+\section{Introdução}
+\resp{ambos}
+\todo{3--5 frases: o problema (três fontes de dados, três vistas, rede imperfeita, falhas de componentes),
+o que construímos e como está organizado o relatório. Os valores são sintéticos (secção 2 do enunciado).}
+
+% -------------------------------------------------------------------------------------
+\section{Arquitetura da solução}
+\resp{Gonçalo}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.85\linewidth]{fig1_architecture.png}
+  \caption{Arquitetura final: contentores, zonas de rede (field, stream, storage) e fluxo de dados.
+    \todo{substituir pelo diagrama da NOSSA implementação final}}
+  \label{fig:arch}
+\end{figure}
+
+\todo{Parágrafo curto: zonas de rede e que serviço está em cada uma (detalhe em D8); os 8 tópicos;
+o scoring engine entre Kafka e InfluxDB; telegraf-ingest/edge; jobs de set-up (kafka-init, influxdb3-init, alarms-init);
+Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente usadas (digests em \code{evidence/}).}
+
+% -------------------------------------------------------------------------------------
+\section{Design Decision Register}
+\resp{cada entrada é escrita por quem implementa a parte}
+
+\ddr{D1}{Um log (Kafka) entre produtores e consumidores}
+  {\todo{Gonçalo}}
+  {\todo{simulador a escrever diretamente no engine ou no InfluxDB}}
+  {\todo{O que partiria sem o log? (replay, desacoplamento, back-pressure, vários consumidores). Fonte: \cite{kreps2011kafka}}}
+  {\todo{E1/E2/E3: o replay só é possível porque o log guarda os dados}}
+
+\ddr{D2}{Chaves das mensagens e número de partições}
+  {\todo{Gonçalo}}
+  {\todo{sem chave (round-robin); 1 partição; 32 partições}}
+  {\todo{Porquê \code{athlete\_id} como chave? Que garantia dá (ordem por atleta) e qual não dá (ordem global)?
+    O que mudaria com 1 e com 32 partições? Fonte: \cite{kreps2011kafka,wang2015kafka}}}
+  {\todo{}}
+
+\ddr{D3}{Janelas em event time com allowed lateness e side output para atrasados}
+  {\todo{Emerson}}
+  {\todo{processing time; descartar os atrasados; lateness maior}}
+  {\todo{Porquê não processing time? Preço de uma lateness maior (latência + estado). Porquê side output e não descartar
+    (conservação K4, auditoria). Fonte: \cite{akidau2015dataflow}}}
+  {\todo{testes públicos (\code{test\_window\_stays\_open\_during\_allowed\_lateness}); K2, K3}}
+
+\ddr{D4}{Watermark a partir do progresso por partição; a boia como relógio extra}
+  {\todo{Emerson}}
+  {\todo{máximo em vez de mínimo; watermark por atleta; sem regra de idle}}
+  {\todo{Porquê o mínimo? O que corre mal no catch-up após restart se uma partição se adiantou?
+    Últimas janelas da heat sem a boia. Partição silenciosa e regra de idle; o atleta silencioso partilha partição.
+    Fonte: \cite{akidau2013millwheel,li2008outoforder}}}
+  {\todo{\code{test\_crash\_and\_replay} com \code{replay\_jitter\_ms}; K3}}
+
+\ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
+  {\todo{Emerson}}
+  {\todo{aplicar pela ordem de chegada; last-write-wins por timestamp}}
+  {\todo{Porque não se pode confiar na ordem de chegada (2 partições, revisões que se ultrapassam)?
+    As três propriedades: comutativa, associativa, idempotente. Fonte: \cite{shapiro2011crdt,helland2012idempotence}}}
+  {\todo{\code{test\_merge\_is\_order\_insensitive}; K1}}
+
+\ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
+  {\todo{Emerson}}
+  {\todo{transações Kafka (exactly-once); at-most-once}}
+  {\todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
+    leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
+    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
+  {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
+
+\ddr{D7}{Tópicos compactados para estado derivado}
+  {\todo{Gonçalo}}
+  {\todo{retenção por tempo (\code{delete}) para tudo}}
+  {\todo{Garantia da compaction (pelo menos o último valor por chave) e o que não garante (não é imediata).
+    Porque é que o segmento ativo pode esconder valores antigos (\code{segment.ms}, \code{min.cleanable.dirty.ratio}).
+    Fonte: \cite{wang2015kafka}}}
+  {\todo{}}
+
+\ddr{D8}{Três zonas de rede}
+  {\todo{Gonçalo: tabela serviço $\rightarrow$ zonas}}
+  {\todo{uma rede única; uma rede por serviço}}
+  {\todo{Que serviço pertence a que zona e porquê. O que prova o probe (alcançabilidade TCP a partir da zona field)
+    e o que não prova (autenticação, tráfego dentro da mesma zona, portas no host). Fonte: \cite{rose2020zerotrust}}}
+  {\todo{\code{evidence/A\_probe.json}}}
+
+\ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
+  {\todo{Gonçalo}}
+  {\todo{}}
+  {\todo{Que mensagens se sobrescrevem (duplicados de telemetria, janelas, late) e quais não devem (revisões de
+    \code{ride\_score} com o mesmo \code{ts}?). Tag vs. field (cardinalidade). Porque é que o leaderboard usa a hora de chegada.
+    Fonte: \cite{pelkonen2015gorilla}}}
+  {\todo{I1--I3; consulta a \code{ride\_score} de um atleta}}
+
+\ddr{D10}{Um consumer group do Telegraf por tópico; \code{max\_undelivered\_messages}}
+  {\todo{Gonçalo}}
+  {\todo{um único group para todos os inputs}}
+  {\todo{O que acontece aos acknowledgements enquanto o InfluxDB está em baixo? O que fariam dois inputs a partilhar um group
+    (rebalance, partições divididas entre parsers diferentes)? Fonte: \cite{kreps2011kafka}}}
+  {\todo{E2}}
+
+\ddr{D11}{Desenho dos alarmes, em particular o atleta silencioso}
+  {\todo{Gonçalo: severidades, \code{trigger\_count}}}
+  {\todo{alarme sobre o último valor; deadman check}}
+  {\todo{Porque é que uma regra acionada por escrita nunca dispara quando os dados param? Como a janela vazia resolve, e o seu custo.
+    Comportamento observado do plugin (payload, alertas repetidos).}}
+  {\todo{\code{evidence/V6\_webhook.txt}; A1--A3}}
+
+\ddr{D12}{Aritmética inteira nas estatísticas das janelas}
+  {\todo{Emerson}}
+  {\todo{somar \code{float} diretamente}}
+  {\todo{Porque é que a ordem de chegada muda uma média em vírgula flutuante (soma não associativa) e porque importa aqui
+    (saída determinística, chave/valor iguais num replay). Fonte: \cite{goldberg1991floating}}}
+  {\todo{\code{test\_counts\_and\_stats\_are\_exact}; replay produz valores idênticos}}
+
+\ddr{D13}{Contentores, imagens fixas, segredos e plataforma como código}
+  {\todo{Gonçalo}}
+  {\todo{criar BD/alarmes/dashboard à mão; tags \code{latest}; token no repositório}}
+  {\todo{Que riscos cobre cada escolha? O que se perderia ou seria irreproduzível se fosse feito à mão? Custo na defesa.
+    Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
+  {\todo{clean-start proof; \code{docker compose images}; dois \code{up} seguidos}}
+
+% -------------------------------------------------------------------------------------
+\section{Experiências de resiliência}
+\resp{E1, E3: Emerson; E2, E4: Gonçalo}
+Protocolo: hipótese (escrita antes) $\rightarrow$ estado estável $\rightarrow$ perturbação $\rightarrow$ observação $\rightarrow$ conclusão.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+\toprule
+ID & Hipótese & Observação & Conclusão \\
+\midrule
+E1 & \todo{matar o engine a meio} & & \\
+E2 & \todo{parar o InfluxDB 60 s} & & \\
+E3 & \todo{reset de offsets da telemetria} & & \\
+E4 & \todo{à nossa escolha} & & \\
+\bottomrule
+\end{tabularx}
+\caption{Experiências E1--E4. Comandos, logs e saídas do \code{verify} em \code{evidence/}.}
+\end{table}
+
+% -------------------------------------------------------------------------------------
+\section{Índice de evidências}
+\resp{ambos}
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Ficheiro em \code{evidence/} & O que prova \\
+\midrule
+\code{A\_probe.json} & isolamento das zonas (Checkpoint A, D8) \\
+\code{V2\_engine.txt} & testes públicos e outras seeds (Checkpoint B) \\
+\code{V5\_verify\_seed*.txt} & K1--K4, I1--I3 (Checkpoint C) \\
+\code{V6\_webhook.txt} & alarmes recebidos (D11) \\
+\todo{completar} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% -------------------------------------------------------------------------------------
+\section{Limitações}
+\resp{ambos}
+\todo{O que a plataforma NÃO garante: Kafka num só nó (sem replicação); exactly-once só ``efetivo'' (idempotência);
+leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir; segurança (PLAINTEXT, token no ambiente);
+watermark depende de relógios dos dispositivos; \ldots}
+
+% -------------------------------------------------------------------------------------
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}
