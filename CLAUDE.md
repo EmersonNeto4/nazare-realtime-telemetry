@@ -41,6 +41,7 @@ dev   ──●──────●────●─────●───�
 feat/... ●──●         ●─●          ●────●             (uma branch por issue/tarefa)
 ```
 
+- **Cada tarefa é uma issue** (template [.github/ISSUE_TEMPLATE/tarefa.md](.github/ISSUE_TEMPLATE/tarefa.md)), com etiquetas de quem (`P1-motor`, `P2-plataforma`, `ambos`), de tipo (`feat`, `exp`, `docs`, `test`, `chore`) e de área (`engine`, `plataforma`, `relatorio`), e um milestone semanal: **S1: Bases (29/11)**, **S2: Pipeline completo (06/12)**, **S3: Entrega (13/12)**. As issues #1–#21 cobrem o enunciado todo; a ordem dos números segue as dependências.
 - **`dev` é a branch por omissão.** Os PRs vão para `dev`; `Closes #N` no PR fecha a issue quando o PR entra em `dev`.
 - **`main`** só recebe `dev` em marcos (Checkpoints, entrega final), também por PR.
 - Uma branch por tarefa, criada a partir de `dev` atualizada:

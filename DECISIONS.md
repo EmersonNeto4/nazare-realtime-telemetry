@@ -49,3 +49,10 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** Word/Google Docs; escrever tudo na última semana.
 - **Porquê:** com 3 semanas não há tempo para escrever o relatório no fim. O LaTeX fica versionado com o código e entra na revisão por PR.
 - **Evidência:** —
+
+### #5 — Planeamento com issues, etiquetas e milestones semanais
+- **Data:** 2026-11-23 · **Quem:** ambos · **DDR:** — · **PR/Issue:** #1–#21, #22
+- **Decisão:** 21 issues que cobrem todo o enunciado, numeradas pela ordem das dependências (p.ex. #9 Checkpoint C antes de #10 Dashboard, que precisa de dados). Três milestones: S1 (29/11), S2 (06/12), S3 (13/12). As entradas DDR não têm issue própria: são uma alínea da issue da funcionalidade correspondente. Template de issue em `.github/ISSUE_TEMPLATE/tarefa.md`.
+- **Alternativas:** um quadro (GitHub Projects); poucas issues grandes por parte (A–F).
+- **Porquê:** issues pequenas cabem num PR revisível; os milestones mostram o progresso de cada semana; o relatório avança ao mesmo ritmo que o código.
+- **Evidência:** separador Issues/Milestones do GitHub.
