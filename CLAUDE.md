@@ -18,7 +18,7 @@ simulador → **Kafka** → **scoring engine (nosso)** → Kafka → **Telegraf*
 | | Pessoa | Responsável por |
 |---|---|---|
 | P1 "Motor" | **Emerson** (GitHub `EmersonNeto4`) | `scoring_engine/core.py`, `engine.py`; Checkpoint B; DDR D3, D4, D5, D6, D12; E1, E3 |
-| P2 "Plataforma" | **Gonçalo** | `compose.yaml` (zonas, serviços), `telegraf/*.conf`, `scripts/setup/setup.sh` (alarmes), `dashboard/`; Checkpoints A e D; DDR D1, D2, D7, D8, D9, D10, D11, D13; E2, E4 |
+| P2 "Plataforma" | **Gonçalo** (GitHub `bentoagoncalo-lgtm`) | `compose.yaml` (zonas, serviços), `telegraf/*.conf`, `scripts/setup/setup.sh` (alarmes), `dashboard/`; Checkpoints A e D; DDR D1, D2, D7, D8, D9, D10, D11, D13; E2, E4 |
 | Juntos | ambos | Checkpoint C, README, validação V1–V9, relatório, ensaio da defesa |
 
 A defesa tem um **multiplicador individual**: os dois têm de perceber **tudo**, sobretudo cada linha de `scoring_engine/main.py`.
