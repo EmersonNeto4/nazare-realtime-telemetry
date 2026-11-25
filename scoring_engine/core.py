@@ -23,27 +23,60 @@ class Leaderboard:
     """
 
     def __init__(self, best_n: int = 2, athletes=()):
-        raise NotImplementedError
+        self.best_n = best_n
+        self.rides = {}  # ride_id -> (athlete_id, rev, score_x10, valid): the "largest" version seen so far
+        self.athletes = set()  # athlete_id
+        self.register(athletes)  # make them appear in the standings even before their first scored ride
 
     def register(self, athletes) -> None:
         """Make athletes appear in the standings even before their first scored ride."""
-        raise NotImplementedError
+        self.athletes.update(athletes)
+
+    @staticmethod
+    def _version(rev, score_x10, valid) -> tuple:
+        """Total order on the versions of one ride. The merge keeps the maximum (DDR D5).
+
+        `rev` decides; `score_x10` and `valid` only break ties between two different messages with the same `rev`
+        (which should not happen), so that even then the result does not depend on the arrival order.
+        max() is commutative, associative and idempotent: order, batching and duplicates do not matter.
+        The event time is deliberately not used: neither arrival order nor timestamps can be trusted.
+        """
+        return (int(rev), int(score_x10), bool(valid))
 
     def apply_score(self, ride_id: str, athlete_id: str, rev: int, score_x10: int, event_ts_ms: int,
                     valid: bool = True) -> bool:
         """Merge one message. Return True only if the state changed. A void ride (valid=False) counts as 0 and
         is excluded from `rides_counted`."""
-        raise NotImplementedError
+        self.athletes.add(athlete_id)
+        new = self._version(rev, score_x10, valid)
+        cur = self.rides.get(ride_id)
+        if cur is not None and self._version(*cur[1:]) >= new:
+            return False                       # stale revision or duplicate: nothing changes
+        self.rides[ride_id] = (athlete_id, *new)
+        return True
 
     def standings(self) -> list[dict]:
         """Rows sorted by (-total_x10, -best_x10, athlete_id). Each row:
         {"athlete_id", "total_x10", "best_x10", "rides_counted", "rank"}  (rank starts at 1, unique)."""
-        raise NotImplementedError
+        valid_scores = {a: [] for a in self.athletes}
+        for athlete_id, _rev, score_x10, valid in self.rides.values():
+            if valid:                          # a void ride counts as 0 and is not counted
+                valid_scores[athlete_id].append(score_x10)
+        rows = []
+        for athlete_id, scores in valid_scores.items():
+            top = sorted(scores, reverse=True)[:self.best_n]
+            rows.append({"athlete_id": athlete_id, "total_x10": sum(top), "best_x10": top[0] if top else 0,
+                         "rides_counted": len(top)})
+        rows.sort(key=lambda r: (-r["total_x10"], -r["best_x10"], r["athlete_id"]))
+        for rank, row in enumerate(rows, 1):
+            row["rank"] = rank
+        return rows
 
     @staticmethod
     def diff(current: list[dict], previous: list[dict]) -> list[dict]:
         """Rows of `current` that are new or different from `previous` (matched by athlete_id)."""
-        raise NotImplementedError
+        before = {r["athlete_id"]: r for r in previous}
+        return [r for r in current if before.get(r["athlete_id"]) != r]
 
 
 class WindowAggregator:

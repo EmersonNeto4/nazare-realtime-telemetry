@@ -56,3 +56,10 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** um quadro (GitHub Projects); poucas issues grandes por parte (A–F).
 - **Porquê:** issues pequenas cabem num PR revisível; os milestones mostram o progresso de cada semana; o relatório avança ao mesmo ritmo que o código.
 - **Evidência:** separador Issues/Milestones do GitHub.
+
+### #6 — Leaderboard: merge pelo máximo de (rev, score_x10, valid)
+- **Data:** 2026-11-25 · **Quem:** Emerson · **DDR:** D5 · **PR/Issue:** #1
+- **Decisão:** para cada `ride_id` guarda-se só a maior versão segundo a ordem `(rev, score_x10, valid)`. O `rev` decide; `score_x10` e `valid` só desempatam duas mensagens diferentes com o mesmo `rev`, para que até esse caso anómalo dê o mesmo resultado em qualquer ordem. O `event_ts_ms` não é usado. `apply_score` devolve `True` só se a versão guardada mudou. Um atleta que aparece numa nota sem ter sido registado é acrescentado à classificação.
+- **Alternativas:** última mensagem a chegar ganha; last-write-wins pelo `ts`; guardar todas as revisões; ignorar o empate no mesmo `rev` (ficaria a primeira a chegar, dependente da ordem).
+- **Porquê:** o máximo é comutativo, associativo e idempotente, o que torna o resultado independente da ordem, dos lotes e dos duplicados ou replays (Shapiro et al. 2011). O `ts` é igual em todas as revisões de uma onda, por isso não serve para as ordenar.
+- **Evidência:** 7 testes públicos + 4 em `tests/test_leaderboard_extra.py`; 10 seeds × 20 ordens aleatórias iguais à referência do simulador.

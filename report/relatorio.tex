@@ -102,11 +102,25 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
   {\todo{\code{test\_crash\_and\_replay} com \code{replay\_jitter\_ms}; K3}}
 
 \ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
-  {\todo{Emerson}}
-  {\todo{aplicar pela ordem de chegada; last-write-wins por timestamp}}
-  {\todo{Porque não se pode confiar na ordem de chegada (2 partições, revisões que se ultrapassam)?
-    As três propriedades: comutativa, associativa, idempotente. Fonte: \cite{shapiro2011crdt,helland2012idempotence}}}
-  {\todo{\code{test\_merge\_is\_order\_insensitive}; K1}}
+  {Para cada \code{ride\_id} guarda-se apenas a maior versão vista, segundo a ordem total
+    $(\mathit{rev}, \mathit{score\_x10}, \mathit{valid})$; o merge de uma mensagem é $s \leftarrow \max(s, m)$.
+    O \code{rev} decide; os outros dois campos só desempatam duas mensagens diferentes com o mesmo \code{rev}.
+    A classificação (duas melhores notas válidas; desempate por melhor onda e por \code{athlete\_id}) é calculada
+    a partir deste estado, e só se publicam as linhas que mudaram.}
+  {(i) aplicar as mensagens pela ordem de chegada (a última ganha); (ii) last-write-wins pelo \code{ts};
+    (iii) guardar o histórico completo de revisões.}
+  {A ordem de chegada não é de confiança: o tópico tem 2 partições, sem ordem entre elas; o simulador entrega
+    revisões que ultrapassam a revisão que substituem (rev~2 antes de rev~1); e, após um crash, \code{main.py}
+    relê \code{nazare.ride.events} desde o início, pelo que cada mensagem chega pelo menos duas vezes.
+    O \code{ts} é o fim da onda e é igual em todas as revisões, logo não as ordena. O máximo numa ordem total é
+    \emph{comutativo} (a ordem de chegada não interessa), \emph{associativo} (a forma como as mensagens se agrupam
+    em lotes não interessa) e \emph{idempotente} (duplicados e replays não mudam nada): é um semirreticulado,
+    a mesma base dos CRDT de estado \cite{shapiro2011crdt}. A idempotência torna inofensiva a entrega
+    at-least-once \cite{helland2012idempotence}. Comparado com (iii), o estado tem uma entrada por onda.}
+  {11 testes (7 públicos, incluindo \code{test\_merge\_is\_order\_insensitive}, e 4 nossos, em
+    \code{tests/test\_leaderboard\_extra.py}: todas as 5040 permutações de 7 mensagens com revisões, void e
+    duplicados dão a mesma classificação). As notas de 10 seeds, aplicadas em 20 ordens aleatórias cada,
+    reproduzem a classificação de referência do simulador. \todo{K1 do verify depois da \#9}}
 
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
   {\todo{Emerson}}
