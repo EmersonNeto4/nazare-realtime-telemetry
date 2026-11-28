@@ -192,19 +192,51 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     e não a partir da \code{field}. \todo{novo \code{A\_probe.json} e \code{V3\_ps.txt} com o motor a correr (\#3)}}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
-  {\todo{Gonçalo}}
-  {\todo{}}
-  {\todo{Que mensagens se sobrescrevem (duplicados de telemetria, janelas, late) e quais não devem (revisões de
-    \code{ride\_score} com o mesmo \code{ts}?). Tag vs. field (cardinalidade). Porque é que o leaderboard usa a hora de chegada.
-    Fonte: \cite{pelkonen2015gorilla}}}
-  {\todo{I1--I3; consulta a \code{ride\_score} de um atleta}}
+  {Um ponto é identificado por measurement + conjunto de tags + timestamp; escrever o mesmo ponto duas vezes
+    sobrescreve-o. Usamos o tempo do evento como timestamp: \code{ts} na telemetria, boia, \code{ride\_score} e
+    \code{late\_event}; \code{window\_start} em \code{athlete\_window}. O \code{leaderboard} é a exceção: não tem
+    hora de evento e recebe a hora de chegada (precisão ns). Tags só para identificadores de baixa cardinalidade
+    (\code{athlete\_id}, \code{heat\_id}, \code{ride\_id}, \code{buoy\_id}, \code{phase}); medidas e \code{status}
+    são fields. Guardamos só os campos do contrato (fora: \code{mask}, \code{window\_end}, \code{event}).}
+  {(i) hora de chegada em todas as measurements; (ii) \code{timestamp\_path} também no leaderboard;
+    (iii) \code{rev} como tag de \code{ride\_score}.}
+  {Com o tempo do evento, um duplicado ou um replay (at-least-once, D6) produz exatamente o mesmo ponto, que se
+    sobrescreve: a contagem de linhas é igual ao número de leituras únicas (I1) e as janelas e os late conservam
+    as leituras (I2). Com a hora de chegada (i) cada cópia seria uma linha nova. \code{window\_start} dá um ponto
+    por atleta e janela. O leaderboard é estado atual: cada atualização é uma linha nova e a última por atleta é a
+    classificação (I3); com (ii) não haveria timestamp a usar. O leaderboard é por isso a única measurement
+    \emph{sem} idempotência: um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É
+    inofensivo porque só conta a última linha por atleta e o tópico tem uma partição: a ordem é preservada e a
+    última linha escrita é sempre o estado final. A desvantagem desta identidade aparece em
+    \code{ride\_score}: as revisões de uma onda têm as mesmas tags e o mesmo \code{ts}, por isso fica a última que
+    \emph{chega}, não a de \code{rev} maior, e as revisões podem ultrapassar-se no caminho. (iii) guardaria todas
+    as revisões, mas mudaria o contrato; a classificação correta vem do merge do motor (D5). As tags são indexadas
+    e cada combinação cria uma série, por isso só identificadores com poucos valores são tags
+    \cite{pelkonen2015gorilla}. \todo{rever a fonte (cardinalidade de séries)}}
+  {Seed 2026, 5 min: \code{athlete\_telemetry} = 4710 linhas para 4719 leituras enviadas (os 9 duplicados
+    sobrescreveram-se). \code{ride\_score}: 30 mensagens, 24 linhas (24 pares \code{(ride\_id, ts)}); em
+    \code{a06-R2} a rev~2 chegou antes da rev~1 e o InfluxDB ficou com a rev~1 (score 39 em vez de 27).
+    Mensagens sintéticas: um late duplicado dá uma linha; duas atualizações do leaderboard dão duas linhas a 41~µs
+    de distância. \todo{I1--I3 do verify na \#9}}
 
 \ddr{D10}{Um consumer group do Telegraf por tópico; \code{max\_undelivered\_messages}}
-  {\todo{Gonçalo}}
-  {\todo{um único group para todos os inputs}}
-  {\todo{O que acontece aos acknowledgements enquanto o InfluxDB está em baixo? O que fariam dois inputs a partilhar um group
-    (rebalance, partições divididas entre parsers diferentes)? Fonte: \cite{kreps2011kafka}}}
-  {\todo{E2}}
+  {Cada um dos 7 \code{inputs.kafka\_consumer} do \code{telegraf-ingest} tem o seu consumer group
+    (\code{nazare-ingest-<input>}) e um limite \code{max\_undelivered\_messages} proporcional ao volume do tópico:
+    telemetria 2000, janelas 1000, late e platform 500, ride e leaderboard 200.}
+  {(i) um único group para todos os inputs; (ii) sem limite prático (valor muito alto).}
+  {O Telegraf só confirma (commit) uma mensagem ao Kafka depois de a escrita no InfluxDB ter sucesso. Enquanto o
+    InfluxDB está em baixo as escritas falham, nada é confirmado e cada input pára de ler quando atinge
+    \code{max\_undelivered\_messages}; o log do Kafka guarda o resto e, quando o InfluxDB volta, o Telegraf
+    retoma a partir do último offset confirmado \cite{kreps2011kafka}. O limite define a memória ocupada e o que
+    é reenviado depois de um crash; o reenvio é inofensivo porque os pontos se sobrescrevem ou, no leaderboard,
+    só conta a última linha por atleta (D9). A soma dos limites dos 7 inputs (4900) fica muito abaixo do
+    \code{metric\_buffer\_limit} do agente (50000): o buffer nunca enche e nenhuma métrica é descartada enquanto
+    o InfluxDB está em baixo; o travão é o Kafka, que guarda o resto. Com (i), o
+    coordenador do group distribuiria as partições de todos os tópicos pelos membros do group: a cada rebalance um
+    input receberia partições de um tópico que não sabe interpretar (ou nenhuma), e os offsets seriam confirmados
+    por quem não escreveu as mensagens. \todo{comportamento observado na E2}}
+  {Sete groups \code{nazare-ingest-*} no \code{kafka-consumer-groups.sh --list}; depois de \code{kill} e
+    \code{start} do ingest, lag 0 e as mesmas 4710 linhas (decisão \#9). \todo{E2}}
 
 \ddr{D11}{Desenho dos alarmes, em particular o atleta silencioso}
   {\todo{Gonçalo: severidades, \code{trigger\_count}}}

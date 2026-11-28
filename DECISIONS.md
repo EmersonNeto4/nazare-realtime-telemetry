@@ -138,3 +138,32 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - dois `up` seguidos: os três jobs `Exited (0)`; probe 7/7 `as_designed: true`.
 
   As tabelas `internal_*` no InfluxDB (V6.3) dependem do input `platform.metrics` do `ingest.conf` e são verificadas na #6.
+
+### #11 — telegraf-ingest: os 5 inputs em falta (contrato 4.4), consumer groups e `max_undelivered_messages`
+- **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D9, D10 · **PR/Issue:** #6
+- **Decisão:** um `[[inputs.kafka_consumer]]` por tópico, cada um com o seu `consumer_group` (`nazare-ingest-<alias>`), `offset = "oldest"`, `kafka_version = "2.8.0"`:
+
+  | Input | Tópico → measurement | Timestamp | `max_undelivered_messages` |
+  |---|---|---|---|
+  | ride | ride.events → `ride_score` | `ts` | 200 |
+  | window | metrics.window → `athlete_window` | `window_start` | 1000 |
+  | late | telemetry.late → `late_event` | `ts` | 500 |
+  | leaderboard | leaderboard → `leaderboard` (`rename` rank → pos) | chegada | 200 |
+  | platform | platform.metrics → `internal_*` (`data_format = "influx"`) | o do edge | 500 |
+
+  Tags e fields exatamente os do contrato. Ficam de fora `event` e `heat_id` (ride), `window_end` e `mask` (janelas) e o tópico `nazare.heat.control`, que não está no contrato.
+- **Ambiguidade resolvida com o Gonçalo:** o enunciado diz "six more inputs", mas o contrato tem 7 fontes, 2 já no código inicial. Interpretação: 5 inputs novos (= 6 measurements + platform metrics), coerente com V6.3 ("six measurements of section 4.4"). **Revisão do #30:** o comentário do código inicial no `compose.yaml` ("consumes the eight topics") também aponta para 8 (2 + 6), o que incluiria o `nazare.heat.control`. Mantemos 7: o `heat.control` não tem measurement no contrato 4.4, nenhum painel, alarme ou verificação o usa, e criar uma measurement seria inventar um requisito. O comentário passou a "seven topics". Se a equipa docente esclarecer o contrário, é um input a mais.
+- **Alternativas:** um único consumer group para todos os inputs; guardar todos os campos da mensagem; timestamp de chegada nas janelas; `timestamp_path` no leaderboard.
+- **Porquê:**
+  - **Um group por input:** dois inputs num group dividiriam entre si as partições dos dois tópicos a cada rebalance. Cada parser receberia mensagens de um tópico que não espera (ou nenhuma), e os offsets de um tópico seriam confirmados por quem não os escreveu.
+  - **Timestamps:** o timestamp do evento faz de um duplicado ou de um replay o mesmo ponto (measurement + tags + timestamp), que se sobrescreve. A janela usa `window_start`, por isso há um ponto por atleta e janela. O leaderboard não tem hora de evento: é o estado atual, e a hora de chegada faz da última linha por atleta a classificação atual (I3).
+  - **`max_undelivered_messages`:** limita o que um input tem lido mas ainda não escrito. Com o InfluxDB em baixo (E2), o input pára nesse limite e o Kafka guarda o resto. Os valores acompanham o volume de cada tópico (telemetria 2000 > janelas 1000 > late/platform 500 > ride/leaderboard 200). A soma (4900) fica muito abaixo do `metric_buffer_limit` (50000), por isso o buffer do agente nunca enche nem descarta métricas.
+- **Observações:**
+  - **Revisões de `ride_score`:** têm as mesmas tags e o mesmo `ts`, por isso fica a última que **chega**, que não é necessariamente a de `rev` maior. Na seed 2026, `a06-R2` chegou com rev 2 e depois com rev 1, e o InfluxDB ficou com rev 1 (score 39 em vez de 27). Responde à pergunta da secção 10 do enunciado. Segue-se o contrato e documenta-se em D9; a classificação correta vem do merge do motor pelo `(rev, …)` (D5). (Não serve consultar `MAX(rev)`: a revisão sobrescrita já não existe no InfluxDB; revisão do #30.)
+  - **Leaderboard sem idempotência (revisão do #30):** com a hora de chegada, um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É inofensivo porque só conta a última linha por atleta e o tópico tem 1 partição: a ordem é preservada e a última linha escrita é sempre o estado final.
+  - **Janelas vazias:** os stats `null` são ignorados pelo `json_v2` (sem erro); a linha fica só com `count=0`.
+- **Evidência (2026-11-28):**
+  - `Loaded inputs: kafka_consumer (7x)`, 7 consumer groups `nazare-ingest-*`, nenhum `E!`; dois `up` seguidos: os três jobs `Exited (0)`;
+  - simulador (seed 2026, 5 min): `athlete_telemetry` = 4710; `ride_score` = 24 linhas para 30 mensagens (24 pares `(ride_id, ts)`); tipos Int64/Utf8/Float64 conforme o contrato;
+  - `SHOW TABLES`: 5 tabelas `internal_*` (V6.3);
+  - mensagens sintéticas (heat `HTEST`): janela cheia + vazia → 2 linhas (a vazia só com `count`); late duplicado → 1 linha; duas atualizações do leaderboard → 2 linhas com timestamps em ns (41 µs de diferença), a última com `pos=1`.
