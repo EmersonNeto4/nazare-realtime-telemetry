@@ -244,17 +244,27 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     está vazia. A janela vazia transforma a ausência num dado: o motor conhece os atletas inscritos
     (\code{heat\_start}) e, quando a janela fecha, publica uma linha com \code{count=0}, que é uma escrita e faz
     disparar \code{count<20}. O custo é a latência e o acoplamento: o alerta só chega quando a marca de água passa
-    o fim da janela mais a tolerância (30~s + 20~s depois do início do silêncio, no mínimo) e depende de o motor
-    estar vivo; uma janela parcial também dispara se tiver menos de 20 leituras. O \code{trigger\_count} filtra
+    o fim da primeira janela com menos de 20 leituras mais a tolerância (20~s). Se o silêncio começa nos primeiros
+    10~s de uma janela, é essa janela que dispara, 40 a 50~s depois; se começa depois, a janela já tem 20 leituras
+    e é a seguinte que dispara, até 70~s depois (80~s contados do início da janela), mais o atraso da marca de água
+    e o flush do Telegraf (2~s). Depende ainda de o motor estar vivo, e uma janela parcial também dispara. O \code{trigger\_count} filtra
     ruído: 10 leituras a 2~Hz são 5~s de FC acima de 185, 3 leituras da boia são 15~s acima de 8~m; (ii) alertaria
     com um único pico. Comportamento observado do plugin: conta violações consecutivas por identificador de linha
     \code{medição:campo:nível:<todas as tags>}, e um valor que não viola põe o contador a 0. Ao chegar a
     \code{trigger\_count} envia o alerta e \emph{recomeça do zero}, por isso uma violação longa alerta mais de uma
     vez (24 leituras de FC dão alertas na 10.ª e na 20.ª). ``Consecutivas'' é pela ordem de escrita, não pelo
-    tempo do evento, e um duplicado ou um replay (E1, E2) volta a contar. Como a tag \code{phase} faz parte do
-    identificador, a contagem da FC é por atleta \emph{e} fase. O payload que chega ao webhook é só
-    \code{\{"message": "<texto>"\}}: o plugin envia \code{notification\_text} ao \code{notifier}
-    (\code{/api/v3/engine/notify}, com o token) e este faz o POST ao webhook.
+    tempo do evento, e um duplicado ou um replay (E1, E2) volta a contar. Os contadores vivem na cache do
+    Processing Engine, em memória do \code{influxdb3-core}: um reinício (E2) deve pôr a zero uma sequência a meio
+    \todo{confirmar na E2}. \textbf{Desvio à especificação:} como a tag \code{phase} faz parte do identificador,
+    o \code{hr\_critical} conta por atleta \emph{e} fase, e o enunciado pede ``of one athlete''; uma sequência
+    que atravesse uma mudança de fase recomeça. Emulámos o contador em 402 cenários (seeds 1--200 e 2026, 5 e
+    10~min): esse caso nunca ocorre no simulador (FC máxima fora da queda severa: 169,7 em \code{ride}, 182 numa
+    queda normal) e o atleta \textit{severe} recebe sempre alerta, sem falsos positivos. Contar só por atleta,
+    na ordem de chegada, seria pior: dá menos alertas em 78 cenários e nenhum em 2 (seed 2: três leituras
+    atrasadas da fase \code{ride} chegam a meio da queda e põem o contador a 0); a tag isola o contador dessas
+    leituras. O payload que chega ao webhook é só \code{\{"message": "<texto>"\}}: o plugin envia
+    \code{notification\_text} ao \code{notifier} (\code{/api/v3/engine/notify}, com o token) e este faz o POST
+    ao webhook; o \code{\$row} identifica o atleta mas é pouco legível.
     \todo{fonte sobre alarmes por ausência / heartbeat}}
   {Simulador seed 2026, 5 min: o webhook recebeu 2 \code{hr\_critical} para \code{a01} (o atleta ``severe'' do
     cenário; \code{phase=wipeout}, 24 leituras $\geq$ 187 bpm) e 2 \code{hs\_advisory} para \code{b01} (7 leituras
@@ -340,7 +350,8 @@ Ficheiro em \code{evidence/} & O que prova \\
 \section{Limitações}
 \resp{ambos}
 \todo{O que a plataforma NÃO garante: Kafka num só nó (sem replicação); exactly-once só ``efetivo'' (idempotência);
-leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir; segurança (PLAINTEXT, token no ambiente);
+leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir; \code{hr\_critical} conta por
+atleta e fase e pela ordem de chegada (desvio à especificação, D11); segurança (PLAINTEXT, token no ambiente);
 watermark depende de relógios dos dispositivos; \ldots}
 
 % -------------------------------------------------------------------------------------
