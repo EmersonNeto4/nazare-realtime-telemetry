@@ -86,7 +86,10 @@ services:
   scoring-engine:
     build: ./scoring_engine
     image: nazare-scoring-engine:1.0
-    container_name: nazare-scoring-engine   # fixed name: one engine per consumer group (see main.py, D6)
+    container_name: nazare-scoring-engine   # fixed name = compose refuses to scale it: exactly one engine (D6).
+                                            #   main.py uses assign(), not subscribe(): Kafka does not split the
+                                            #   partitions, so a second engine would read them all, publish every
+                                            #   output twice and overwrite the other engine's commits
     restart: unless-stopped
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
@@ -116,10 +119,10 @@ services:
         condition: service_completed_successfully
 
   # TODO 3b: EDGE agent - publishes its own metrics (inputs.internal) to nazare.platform.metrics.
-  # It does not know that InfluxDB exists: no token, no storage zone.
+  # It does not know that InfluxDB exists: no token, no storage zone. No container_name (as the ingest): the stable
+  # value of the 'host' tag (the Kafka key) comes from 'hostname' in telegraf/edge.conf, not from the container name.
   telegraf-edge:
     image: telegraf:1.40
-    container_name: nazare-telegraf-edge
     restart: unless-stopped
     volumes:
       - ./telegraf/edge.conf:/etc/telegraf/telegraf.conf:ro
@@ -302,13 +305,14 @@ volumes:
     name: nazare-alerts
 
 # Three network zones (TODO 1, decision D8). A container only reaches, and only resolves the names of, services that
-# share at least one network with it. Services in two zones are the only bridges: kafka (field-stream) and
-# telegraf-ingest (stream-storage).
+# share at least one network with it. The only platform services in two zones (the bridges) are kafka
+# (field-stream) and telegraf-ingest (stream-storage). verify also joins stream and storage, but it is a trusted
+# verification job (profile tools) and never enters the field.
 networks:
   field:                 # untrusted producers (simulator, probe) + kafka
     name: nazare-field
     internal: true       # no route to the outside world: a producer can talk to the broker and to nothing else
-  stream:                # kafka, scoring-engine, telegraf agents
-    name: nazare-stream
+  stream:                # kafka, scoring-engine, telegraf agents. Not internal: kafka publishes 9094 to the host, and
+    name: nazare-stream  #   with field internal, stream is kafka's only non-internal network (needed to publish a port)
   storage:               # influxdb3-core, explorer, grafana, webhook, set-up jobs. Not internal: influxdb3-core
     name: nazare-storage #   downloads the plugins (GitHub, PyPI) and published ports need a non-internal network

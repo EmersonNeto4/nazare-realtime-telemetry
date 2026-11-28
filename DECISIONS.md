@@ -83,9 +83,9 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - `stream`: kafka, kafka-init, scoring-engine, telegraf-edge, telegraf-ingest, verify;
   - `storage`: influxdb3-core, influxdb3-explorer, grafana, webhook, influxdb3-init, alarms-init, telegraf-ingest, verify.
 
-  Só o `kafka` (field–stream) e o `telegraf-ingest` (stream–storage) fazem de ponte. O `verify` fica em stream + storage, nunca em field. A `field` é `internal: true` (sem saída para fora); `stream` e `storage` são normais.
+  Os únicos serviços da plataforma que fazem de ponte são o `kafka` (field–stream) e o `telegraf-ingest` (stream–storage). O `verify` também liga `stream` e `storage`, mas é um job de verificação de confiança (perfil `tools`) e nunca entra na `field`. A `field` é `internal: true` (sem saída para fora); `stream` e `storage` são normais.
 - **Alternativas:** rede única (código inicial); uma rede por par de serviços; as três zonas `internal`; `verify` em field + storage; `kafka-init` em field.
-- **Porquê:** um contentor só resolve e alcança serviços com quem partilha uma rede, por isso a rede é a fronteira de confiança (segmentação *zero trust*, Rose et al. 2020, NIST SP 800-207). A `storage` não pode ser interna, porque o `influxdb3-core` descarrega plugins e pacotes da internet e porque o Docker não publica portas (Grafana 3000, Explorer 8888) de serviços que só estão em redes internas. O `verify` em field ligaria a zona dos produtores à storage. O `kafka-init` é um job de confiança e só precisa do broker.
+- **Porquê:** um contentor só resolve e alcança serviços com quem partilha uma rede, por isso a rede é a fronteira de confiança (segmentação *zero trust*, Rose et al. 2020, NIST SP 800-207). A `storage` não pode ser interna, porque o `influxdb3-core` descarrega plugins e pacotes da internet e porque o Docker não publica portas (Grafana 3000, Explorer 8888) de serviços que só estão em redes internas. Pela mesma razão a `stream` também não pode ser interna: o `kafka` publica a porta 9094 para o anfitrião e, com a `field` interna, a `stream` é a sua única rede não interna (se fossem as duas internas, o Docker não publicava a 9094). É a resposta a "porque não as três internas?". O `verify` em field ligaria a zona dos produtores à storage. O `kafka-init` é um job de confiança e só precisa do broker.
 - **Evidência (2026-11-28):**
   - probe com 7/7 linhas `as_designed: true` (só `kafka:9092` responde; os outros nomes dão `name-not-resolved`);
   - um contentor em `nazare-field` não chega a `1.1.1.1:443`; em `stream` e `storage` chega;
@@ -93,17 +93,19 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). O `V3_ps.txt` fica para quando o motor deixar de reiniciar (#3).
+  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). **É provisório para o `scoring-engine` (revisão do #29):** o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`); da própria stream, `scoring-engine` também dava `name-not-resolved`. Prova provisória: um substituto com o alias `scoring-engine` na stream (`python -m http.server 9999`) resolve e aceita ligação a partir da stream, dá `name-not-resolved` a partir da field, e o probe marca-o `as_designed: true`. Depois da #3, com o motor `Up`, voltar a gerar o `A_probe.json` e guardar a resolução a partir da stream. O `V3_ps.txt` fica para a mesma altura.
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
 - **Decisão:**
   - `scoring-engine`: `build: ./scoring_engine`, imagem `nazare-scoring-engine:1.0`, `container_name` fixo, zona stream, arranca depois do `kafka-init`.
   - `telegraf-ingest`: `telegraf:1.40`, zonas stream + storage, `env_file: token.env`, arranca depois do `kafka-init` **e** do `influxdb3-init` (`service_completed_successfully`). Sem `container_name`, como na PL09, para poder ser escalado.
-  - `telegraf-edge`: `telegraf:1.40`, zona stream, sem token.
+  - `telegraf-edge`: `telegraf:1.40`, zona stream, sem token, sem `container_name` (coerente com o ingest).
   - Os três com `restart: unless-stopped`.
 - **Alternativas:** `restart: on-failure` ou `no` no motor; `telegraf-ingest` dependente só de `influxdb3-core: service_healthy` (como na PL09); dar o token ao edge.
 - **Porquê:** o `main.py` termina de propósito quando um envio falha ("the supervisor restarts us") e precisa de quem o reinicie; o replay é inofensivo (D6). `unless-stopped` é coerente com os outros serviços. Esperar pelo `influxdb3-init` garante que a base de dados e as tabelas dos alarmes existem antes da primeira escrita (exigido no enunciado, Parte A.2). O edge não conhece o InfluxDB, por isso não recebe credenciais (privilégio mínimo).
+- **`container_name` fixo no motor (revisão do #28):** é a resposta à pergunta do guia "What happens if two engines run in the same consumer group?". O `main.py` usa `consumer.assign(...)` e não `subscribe(...)`; com `assign` o Kafka **não reparte** as partições pelos membros do grupo. Dois motores leriam ambos todas as partições, publicariam tudo a dobrar e sobrescreveriam os commits um do outro. Com o nome fixo, o Compose recusa escalar o serviço (`--scale scoring-engine=2` → aviso "custom container name … Remove the custom name to scale the service", fica um só contentor).
+- **Sem `container_name` no edge (revisão do #28):** o nome do contentor não muda o `hostname` (continua a ser o ID do contentor), por isso não dava um `host` estável. O `host` estável vem de `hostname = "telegraf-edge"` no `edge.conf` (#7, decisão #10).
 - **Observação (importante para a E1, #13):** `unless-stopped` reinicia após uma falha do processo (o motor, ainda sem `engine.py`, fica em `Restarting (1)`), mas **não** após `docker compose kill`, que o Docker trata como paragem manual: o contentor fica `exited (137)`. Na E1 é preciso `docker compose start scoring-engine`.
 - **Evidência (2026-11-28):**
   - dois `up` seguidos: os três jobs `exited (0)`; `telegraf-ingest` `Up`;
@@ -126,12 +128,12 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - deixar o `host` com o id do contentor.
 - **Porquê:**
   - **acks:** `-1` só confirma quando todas as réplicas em sincronia têm a mensagem. Com um só broker é igual a `1`, mas o significado mantém-se se o cluster crescer. Uma escrita sem confirmação volta a ser tentada (o buffer guarda-a), por isso o edge é *at-least-once*. Um duplicado tem o mesmo measurement + tags + timestamp e sobrescreve-se no InfluxDB (D6, D9). `0` perderia métricas em silêncio quando o broker falha.
-  - **Chave:** o enunciado fixa a chave do tópico em `host` (tabela 3.2). Fixar o `hostname` dá uma chave estável entre recriações do contentor; o id do contentor mudaria em cada `up --force-recreate`.
+  - **Chave:** o enunciado fixa a chave do tópico em `host` (secção 4.2, tabela dos tópicos produzidos). Fixar o `hostname` dá uma chave estável entre recriações do contentor; o id do contentor mudaria em cada `up --force-recreate`.
   - **Versão:** a versão mínima do protocolo que o cliente (sarama) assume, igual à da PL09. Fica explícita porque o Kafka 4.0 deixou de aceitar versões do protocolo anteriores à 2.1 (KIP-896).
   - **Fronteira:** o edge não tem token nem URL do InfluxDB e só está na zona stream (D8).
 - **Evidência (2026-11-28):**
   - `telegraf-edge` `Up`, `RestartCount=0`, nenhum `E!` desde a nova configuração (antes: 120 × `no outputs found`);
-  - o `kafka-console-consumer` mostra `internal_agent`, `internal_gather` e `internal_write`, todos com chave `telegraf-edge`;
+  - as 3 primeiras mensagens do tópico (`kafka-console-consumer --max-messages 3`) são `internal_agent`, `internal_gather` e `internal_serializer`; uma leitura completa do tópico mostra também `internal_write` (e `internal_memstats`), todas com chave `telegraf-edge`;
   - `internal_write`: `metrics_written=20`, `write_errors=0`, `metrics_dropped=0`;
   - dois `up` seguidos: os três jobs `Exited (0)`; probe 7/7 `as_designed: true`.
 
