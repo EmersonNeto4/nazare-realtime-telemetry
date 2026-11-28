@@ -75,3 +75,22 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** `add()` avançar a watermark para o maior `ts` (o docstring original sugere-o); `late` antes de `dup`; gerar vazias só para janelas onde outro atleta teve dados; `0` nas estatísticas das vazias; somar `float`.
 - **Porquê:** (1) com a watermark pelo máximo, uma partição adiantada fecharia janelas de outras partições ainda atrasadas (D4). (2) Um duplicado de uma leitura contada não pode também ir para o side output (K4). (3) O alarme `signal_lost` precisa de uma linha quando não chegam dados (D11). (4) A soma de `float` depende da ordem (D12). (5) `null` é a verdade ("sem dados"); `0` faria o batimento cair para 0 no Grafana.
 - **Evidência:** 4 testes públicos + 7 em `tests/test_window_extra.py`; com relógio ideal, 7 seeds (7 e 10 min) iguais ao oráculo do simulador (contagens, atrasados, conservação, vazias só para o atleta silencioso).
+
+### #8 — Três zonas de rede no compose (field, stream, storage)
+- **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D8 · **PR/Issue:** #4
+- **Decisão:** três redes `bridge` com nome fixo (`nazare-field`, `nazare-stream`, `nazare-storage`). Zonas por serviço:
+  - `field`: kafka, simulator, probe;
+  - `stream`: kafka, kafka-init, scoring-engine, telegraf-edge, telegraf-ingest, verify;
+  - `storage`: influxdb3-core, influxdb3-explorer, grafana, webhook, influxdb3-init, alarms-init, telegraf-ingest, verify.
+
+  Os únicos serviços da plataforma que fazem de ponte são o `kafka` (field–stream) e o `telegraf-ingest` (stream–storage). O `verify` também liga `stream` e `storage`, mas é um job de verificação de confiança (perfil `tools`) e nunca entra na `field`. A `field` é `internal: true` (sem saída para fora); `stream` e `storage` são normais.
+- **Alternativas:** rede única (código inicial); uma rede por par de serviços; as três zonas `internal`; `verify` em field + storage; `kafka-init` em field.
+- **Porquê:** um contentor só resolve e alcança serviços com quem partilha uma rede, por isso a rede é a fronteira de confiança (segmentação *zero trust*, Rose et al. 2020, NIST SP 800-207). A `storage` não pode ser interna, porque o `influxdb3-core` descarrega plugins e pacotes da internet e porque o Docker não publica portas (Grafana 3000, Explorer 8888) de serviços que só estão em redes internas. Pela mesma razão a `stream` também não pode ser interna: o `kafka` publica a porta 9094 para o anfitrião e, com a `field` interna, a `stream` é a sua única rede não interna (se fossem as duas internas, o Docker não publicava a 9094). É a resposta a "porque não as três internas?". O `verify` em field ligaria a zona dos produtores à storage. O `kafka-init` é um job de confiança e só precisa do broker.
+- **Evidência (2026-11-28):**
+  - probe com 7/7 linhas `as_designed: true` (só `kafka:9092` responde; os outros nomes dão `name-not-resolved`);
+  - um contentor em `nazare-field` não chega a `1.1.1.1:443`; em `stream` e `storage` chega;
+  - as portas 9094, 8181, 8888 e 3000 continuam abertas no anfitrião;
+  - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
+  - dois `up` seguidos: os três jobs `exited (0)`.
+
+  Os ficheiros `evidence/A_probe.json` e `V3_ps.txt` são guardados na #5 (Checkpoint A).
