@@ -80,9 +80,52 @@ services:
       kafka:
         condition: service_healthy
 
-  # TODO 2: scoring-engine                    networks: [stream]           (issue #5)
-  # TODO 3: telegraf-ingest (consumes the eight topics, writes to InfluxDB) and telegraf-edge (platform metrics -> Kafka)
-  #         telegraf-ingest networks: [stream, storage]   telegraf-edge networks: [stream]   (issue #5)
+  # TODO 2: the stream processor (scoring_engine/). Kafka in, Kafka out: it never talks to InfluxDB.
+  # restart: main.py crashes on purpose when a produce fails ("the supervisor restarts us", nothing was committed);
+  # Docker is that supervisor. The replay after the restart is harmless (D6).
+  scoring-engine:
+    build: ./scoring_engine
+    image: nazare-scoring-engine:1.0
+    container_name: nazare-scoring-engine   # fixed name: one engine per consumer group (see main.py, D6)
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    networks: [stream]                 # D8: Kafka only
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  # TODO 3a: INGEST agent - consumes the eight topics (inputs.kafka_consumer) and writes to InfluxDB 3.
+  # The only bridge between the stream and the storage zone. No container_name, as in PL09: it can be scaled.
+  telegraf-ingest:
+    image: telegraf:1.40
+    restart: unless-stopped
+    env_file:
+      - token.env          # INFLUX3_TOKEN for outputs.influxdb_v3; never written in telegraf/ingest.conf
+    environment:
+      INFLUX_URL: http://influxdb3-core:8181
+      INFLUX_DATABASE: nazare
+    volumes:
+      - ./telegraf/ingest.conf:/etc/telegraf/telegraf.conf:ro
+    networks: [stream, storage]        # D8: reads Kafka (stream), writes InfluxDB (storage)
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      influxdb3-init:                  # the database and the alarm tables exist before the first write
+        condition: service_completed_successfully
+
+  # TODO 3b: EDGE agent - publishes its own metrics (inputs.internal) to nazare.platform.metrics.
+  # It does not know that InfluxDB exists: no token, no storage zone.
+  telegraf-edge:
+    image: telegraf:1.40
+    container_name: nazare-telegraf-edge
+    restart: unless-stopped
+    volumes:
+      - ./telegraf/edge.conf:/etc/telegraf/telegraf.conf:ro
+    networks: [stream]                 # D8: Kafka only
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
 
   simulator:
     build: ./simulator
