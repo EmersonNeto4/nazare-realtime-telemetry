@@ -93,7 +93,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  Os ficheiros `evidence/A_probe.json` e `V3_ps.txt` são guardados na #5 (Checkpoint A).
+  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). O `V3_ps.txt` fica para quando o motor deixar de reiniciar (#3).
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
