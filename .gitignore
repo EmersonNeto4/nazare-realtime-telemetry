@@ -28,4 +28,6 @@ report/relatorio.pdf
 
 # Material das aulas: entra no repo (referência), mas sem tokens.
 # telegraf.env da PL6 tem um token apiv3_ real de um lab antigo (V1.2 faz grep a apiv3_).
+# influxdb2.env da PL6 tem a password e o token de admin do InfluxDB 2 do lab (não é apiv3_, o grep não o apanha).
 aulas/PL6/SIC_PL_06_resources/telegraf.env
+aulas/PL6/SIC_PL_06_resources/influxdb2.env
