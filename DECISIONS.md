@@ -94,3 +94,21 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - dois `up` seguidos: os três jobs `exited (0)`.
 
   Os ficheiros `evidence/A_probe.json` e `V3_ps.txt` são guardados na #5 (Checkpoint A).
+
+### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
+- **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
+- **Decisão:**
+  - `scoring-engine`: `build: ./scoring_engine`, imagem `nazare-scoring-engine:1.0`, `container_name` fixo, zona stream, arranca depois do `kafka-init`.
+  - `telegraf-ingest`: `telegraf:1.40`, zonas stream + storage, `env_file: token.env`, arranca depois do `kafka-init` **e** do `influxdb3-init` (`service_completed_successfully`). Sem `container_name`, como na PL09, para poder ser escalado.
+  - `telegraf-edge`: `telegraf:1.40`, zona stream, sem token, sem `container_name` (coerente com o ingest).
+  - Os três com `restart: unless-stopped`.
+- **Alternativas:** `restart: on-failure` ou `no` no motor; `telegraf-ingest` dependente só de `influxdb3-core: service_healthy` (como na PL09); dar o token ao edge.
+- **Porquê:** o `main.py` termina de propósito quando um envio falha ("the supervisor restarts us") e precisa de quem o reinicie; o replay é inofensivo (D6). `unless-stopped` é coerente com os outros serviços. Esperar pelo `influxdb3-init` garante que a base de dados e as tabelas dos alarmes existem antes da primeira escrita (exigido no enunciado, Parte A.2). O edge não conhece o InfluxDB, por isso não recebe credenciais (privilégio mínimo).
+- **`container_name` fixo no motor (revisão do #28):** é a resposta à pergunta do guia "What happens if two engines run in the same consumer group?". O `main.py` usa `consumer.assign(...)` e não `subscribe(...)`; com `assign` o Kafka **não reparte** as partições pelos membros do grupo. Dois motores leriam ambos todas as partições, publicariam tudo a dobrar e sobrescreveriam os commits um do outro. Com o nome fixo, o Compose recusa escalar o serviço (`--scale scoring-engine=2` → aviso "custom container name … Remove the custom name to scale the service", fica um só contentor).
+- **Sem `container_name` no edge (revisão do #28):** o nome do contentor não muda o `hostname` (continua a ser o ID do contentor), por isso não dava um `host` estável. O `host` estável vem de `hostname = "telegraf-edge"` no `edge.conf` (#7, decisão #10).
+- **Observação (importante para a E1, #13):** `unless-stopped` reinicia após uma falha do processo (o motor, ainda sem `engine.py`, fica em `Restarting (1)`), mas **não** após `docker compose kill`, que o Docker trata como paragem manual: o contentor fica `exited (137)`. Na E1 é preciso `docker compose start scoring-engine`.
+- **Evidência (2026-11-28):**
+  - dois `up` seguidos: os três jobs `exited (0)`; `telegraf-ingest` `Up`;
+  - probe 7/7 `as_designed: true`; da field, `telegraf-ingest` e `influxdb3-core` não se resolvem; da stream, `telegraf-ingest` sim e `influxdb3-core` não; da storage, `telegraf-ingest` sim e `kafka` não;
+  - simulador (seed 2026, 5 min): 4710 linhas em `athlete_telemetry` (= leituras únicas; os 9 duplicados sobrescreveram-se) e 81 em `buoy_conditions`;
+  - `kill` + `start` do ingest: 4710 linhas antes e depois, lag 0.

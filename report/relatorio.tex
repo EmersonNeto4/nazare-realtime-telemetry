@@ -138,7 +138,12 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
   {\todo{Emerson}}
   {\todo{transações Kafka (exactly-once); at-most-once}}
-  {\todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
+  {\resp{motor único, P2} O \code{main.py} usa \code{consumer.assign(...)} e não \code{subscribe(...)}: com
+    \code{assign} o Kafka não reparte as partições pelos membros do consumer group. Dois motores no mesmo group
+    leriam ambos todas as partições, publicariam cada saída duas vezes e sobrescreveriam os commits um do outro, e
+    o offset confirmado deixaria de ser o low-water de quem produziu. Por isso o serviço tem \code{container\_name}
+    fixo: o Compose recusa escalá-lo (\code{--scale scoring-engine=2} deixa um só contentor).\par
+    \todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
     leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
     Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
   {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
@@ -215,11 +220,24 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     exatamente a mesma média (o mesmo teste confirma que, em \code{float}, a soma depende da ordem).}
 
 \ddr{D13}{Contentores, imagens fixas, segredos e plataforma como código}
-  {\todo{Gonçalo}}
-  {\todo{criar BD/alarmes/dashboard à mão; tags \code{latest}; token no repositório}}
-  {\todo{Que riscos cobre cada escolha? O que se perderia ou seria irreproduzível se fosse feito à mão? Custo na defesa.
+  {Cada componente é um contentor com imagem fixa (secção 3.1); os nossos (\code{scoring-engine}) são construídos
+    localmente com a tag \code{nazare-<serviço>:1.0}. Os serviços de longa duração têm \code{restart: unless-stopped};
+    o \code{telegraf-ingest} só arranca depois de \code{kafka-init} e \code{influxdb3-init} terminarem com sucesso
+    (\code{service\_completed\_successfully}). O token só chega a quem escreve ou lê o InfluxDB
+    (\code{env\_file: token.env}); o \code{telegraf-edge} não o recebe. \todo{jobs de set-up, dashboard provisionado (\#8, \#10)}}
+  {\todo{criar BD/alarmes/dashboard à mão; tags \code{latest}; token no repositório};
+    \code{restart: on-failure} ou \code{no} no motor.}
+  {O \code{main.py} termina de propósito quando um envio falha (``the supervisor restarts us''): nada foi
+    confirmado, e o Docker é esse supervisor; o replay depois do reinício é inofensivo (D6). \code{unless-stopped}
+    reinicia após uma falha do processo, mas \textbf{não} após \code{docker compose kill}/\code{stop}, que o Docker
+    trata como paragem manual: na E1 é preciso \code{docker compose start}. A ordem de arranque evita que o
+    Telegraf escreva antes de a base de dados e as tabelas dos alarmes existirem.
+    \todo{Que riscos cobre cada escolha? O que se perderia se fosse feito à mão? Custo na defesa.
     Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
-  {\todo{clean-start proof; \code{docker compose images}; dois \code{up} seguidos}}
+  {Motor sem \code{engine.py} completo: \code{Restarting (1)}, \code{RestartCount} a subir (reinício automático após
+    falha). \code{docker compose kill telegraf-ingest}: fica \code{exited (137)} sem reinício; depois de
+    \code{start} retoma dos offsets confirmados (4710 linhas antes e depois, lag 0).
+    \todo{clean-start proof; \code{docker compose images}; dois \code{up} seguidos}}
 
 % -------------------------------------------------------------------------------------
 \section{Experiências de resiliência}
