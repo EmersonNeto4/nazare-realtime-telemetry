@@ -95,7 +95,8 @@ services:
       kafka-init:
         condition: service_completed_successfully
 
-  # TODO 3a: INGEST agent - consumes the eight topics (inputs.kafka_consumer) and writes to InfluxDB 3.
+  # TODO 3a: INGEST agent - consumes seven topics (inputs.kafka_consumer, contract 4.4) and writes to InfluxDB 3.
+  # nazare.heat.control has no measurement in the contract and is not ingested (DECISIONS #11).
   # The only bridge between the stream and the storage zone. No container_name, as in PL09: it can be scaled.
   telegraf-ingest:
     image: telegraf:1.40

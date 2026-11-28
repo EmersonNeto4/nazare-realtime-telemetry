@@ -198,7 +198,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     sobrescreve: a contagem de linhas é igual ao número de leituras únicas (I1) e as janelas e os late conservam
     as leituras (I2). Com a hora de chegada (i) cada cópia seria uma linha nova. \code{window\_start} dá um ponto
     por atleta e janela. O leaderboard é estado atual: cada atualização é uma linha nova e a última por atleta é a
-    classificação (I3); com (ii) não haveria timestamp a usar. A desvantagem desta identidade aparece em
+    classificação (I3); com (ii) não haveria timestamp a usar. O leaderboard é por isso a única measurement
+    \emph{sem} idempotência: um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É
+    inofensivo porque só conta a última linha por atleta e o tópico tem uma partição: a ordem é preservada e a
+    última linha escrita é sempre o estado final. A desvantagem desta identidade aparece em
     \code{ride\_score}: as revisões de uma onda têm as mesmas tags e o mesmo \code{ts}, por isso fica a última que
     \emph{chega}, não a de \code{rev} maior, e as revisões podem ultrapassar-se no caminho. (iii) guardaria todas
     as revisões, mas mudaria o contrato; a classificação correta vem do merge do motor (D5). As tags são indexadas
@@ -219,7 +222,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     InfluxDB está em baixo as escritas falham, nada é confirmado e cada input pára de ler quando atinge
     \code{max\_undelivered\_messages}; o log do Kafka guarda o resto e, quando o InfluxDB volta, o Telegraf
     retoma a partir do último offset confirmado \cite{kreps2011kafka}. O limite define a memória ocupada e o que
-    é reenviado depois de um crash; o reenvio é inofensivo porque os pontos se sobrescrevem (D9). Com (i), o
+    é reenviado depois de um crash; o reenvio é inofensivo porque os pontos se sobrescrevem ou, no leaderboard,
+    só conta a última linha por atleta (D9). A soma dos limites dos 7 inputs (4900) fica muito abaixo do
+    \code{metric\_buffer\_limit} do agente (50000): o buffer nunca enche e nenhuma métrica é descartada enquanto
+    o InfluxDB está em baixo; o travão é o Kafka, que guarda o resto. Com (i), o
     coordenador do group distribuiria as partições de todos os tópicos pelos membros do group: a cada rebalance um
     input receberia partições de um tópico que não sabe interpretar (ou nenhuma), e os offsets seriam confirmados
     por quem não escreveu as mensagens. \todo{comportamento observado na E2}}
