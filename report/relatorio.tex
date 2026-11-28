@@ -138,7 +138,12 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
   {\todo{Emerson}}
   {\todo{transações Kafka (exactly-once); at-most-once}}
-  {\todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
+  {\resp{motor único, P2} O \code{main.py} usa \code{consumer.assign(...)} e não \code{subscribe(...)}: com
+    \code{assign} o Kafka não reparte as partições pelos membros do consumer group. Dois motores no mesmo group
+    leriam ambos todas as partições, publicariam cada saída duas vezes e sobrescreveriam os commits um do outro, e
+    o offset confirmado deixaria de ser o low-water de quem produziu. Por isso o serviço tem \code{container\_name}
+    fixo: o Compose recusa escalá-lo (\code{--scale scoring-engine=2} deixa um só contentor).\par
+    \todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
     leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
     Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
   {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
