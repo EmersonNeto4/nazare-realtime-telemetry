@@ -46,12 +46,27 @@ do_alarms() {
   run influxdb3 create trigger --database "$DB" --path "$PLUGINS/notifier/notifier_plugin.py" \
       --trigger-spec "request:notify" notifier || return 1
 
-  # TODO 5: create the three threshold triggers of section 4.5 (hr_critical, signal_lost, hs_advisory).
-  #   Plugin:        $PLUGINS/threshold_deadman_checks/threshold_deadman_checks_plugin.py
-  #   Trigger spec:  table:<measurement>
-  #   Arguments:     measurement=...,field_conditions=<field><op><limit>-<SEVERITY>,senders=http,trigger_count=N,http_webhook_url=$WEBHOOK
-  #   Use the syntax of the PL07 handout. You choose the severities; justify them in decision D11.
+  # The three alarms of section 4.5 (decision D11). Each one is a data-write trigger on one table: the plugin
+  # counts consecutive breaches per row identifier (measurement:field:level:<every tag>=<value>), alerts when the
+  # count reaches trigger_count and then starts counting again from 0, so a long breach alerts more than once.
+  # The text goes through the notifier to the webhook as {"message": "<text>"}; $row names the athlete or buoy.
+  # No commas in a text: the comma separates the trigger arguments.
+  threshold hr_critical athlete_telemetry 'hr_bpm>185-CRITICAL' 10 \
+      '[$level] hr_critical: FC acima de 185 bpm em $trigger_count leituras seguidas (ultima $actual) em $row' || return 1
+  threshold signal_lost athlete_window 'count<20-ERROR' 1 \
+      '[$level] signal_lost: menos de 20 leituras numa janela de 30 s (count $actual) em $row' || return 1
+  threshold hs_advisory buoy_conditions 'hs_m>8-WARN' 3 \
+      '[$level] hs_advisory: altura significativa acima de 8 m em $trigger_count leituras seguidas da boia (ultima $actual m) em $row' || return 1
   echo "alarms are ready"
+}
+
+# One threshold trigger of the threshold_deadman_checks plugin, fired by every write to the table it watches.
+threshold() {  # name table field_condition trigger_count notification_text
+  run influxdb3 create trigger --database "$DB" \
+      --path "$PLUGINS/threshold_deadman_checks/threshold_deadman_checks_plugin.py" \
+      --trigger-spec "table:$2" \
+      --trigger-arguments "measurement=$2,field_conditions=$3,senders=http,trigger_count=$4,http_webhook_url=$WEBHOOK,notification_text=$5" \
+      "$1"
 }
 
 case "${1:-}" in
