@@ -93,7 +93,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  Os ficheiros `evidence/A_probe.json` e `V3_ps.txt` são guardados na #5 (Checkpoint A).
+  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). **É provisório para o `scoring-engine` (revisão do #29):** o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`); da própria stream, `scoring-engine` também dava `name-not-resolved`. Prova provisória: um substituto com o alias `scoring-engine` na stream (`python -m http.server 9999`) resolve e aceita ligação a partir da stream, dá `name-not-resolved` a partir da field, e o probe marca-o `as_designed: true`. Depois da #3, com o motor `Up`, voltar a gerar o `A_probe.json` e guardar a resolução a partir da stream. O `V3_ps.txt` fica para a mesma altura.
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
@@ -112,3 +112,29 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - probe 7/7 `as_designed: true`; da field, `telegraf-ingest` e `influxdb3-core` não se resolvem; da stream, `telegraf-ingest` sim e `influxdb3-core` não; da storage, `telegraf-ingest` sim e `kafka` não;
   - simulador (seed 2026, 5 min): 4710 linhas em `athlete_telemetry` (= leituras únicas; os 9 duplicados sobrescreveram-se) e 81 em `buoy_conditions`;
   - `kill` + `start` do ingest: 4710 linhas antes e depois, lag 0.
+
+### #10 — telegraf-edge: métricas próprias para o Kafka (versão, chave, acks)
+- **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D6 (parágrafo do edge, P2), D8 · **PR/Issue:** #7
+- **Decisão:** `telegraf/edge.conf` com `[[inputs.internal]]` (com `collect_memstats`) → `[[outputs.kafka]]`:
+  - `brokers = ["kafka:9092"]`, `topic = "nazare.platform.metrics"`, `data_format = "influx"`;
+  - `version = "2.8.0"`;
+  - `routing_tag = "host"` com `hostname = "telegraf-edge"` no `[agent]`;
+  - `required_acks = -1`, `max_retry = 3`;
+  - `interval` e `flush_interval` de 10 s, `metric_buffer_limit = 10000`.
+- **Alternativas:**
+  - `required_acks = 0` (sem confirmação) ou `1` (só o líder);
+  - `routing_key = "random"` ou sem chave;
+  - `version` vazio;
+  - deixar o `host` com o id do contentor.
+- **Porquê:**
+  - **acks:** `-1` só confirma quando todas as réplicas em sincronia têm a mensagem. Com um só broker é igual a `1`, mas o significado mantém-se se o cluster crescer. Uma escrita sem confirmação volta a ser tentada (o buffer guarda-a), por isso o edge é *at-least-once*. Um duplicado tem o mesmo measurement + tags + timestamp e sobrescreve-se no InfluxDB (D6, D9). `0` perderia métricas em silêncio quando o broker falha.
+  - **Chave:** o enunciado fixa a chave do tópico em `host` (secção 4.2, tabela dos tópicos produzidos). Fixar o `hostname` dá uma chave estável entre recriações do contentor; o id do contentor mudaria em cada `up --force-recreate`.
+  - **Versão:** a versão mínima do protocolo que o cliente (sarama) assume, igual à da PL09. Fica explícita porque o Kafka 4.0 deixou de aceitar versões do protocolo anteriores à 2.1 (KIP-896).
+  - **Fronteira:** o edge não tem token nem URL do InfluxDB e só está na zona stream (D8).
+- **Evidência (2026-11-28):**
+  - `telegraf-edge` `Up`, `RestartCount=0`, nenhum `E!` desde a nova configuração (antes: 120 × `no outputs found`);
+  - as 3 primeiras mensagens do tópico (`kafka-console-consumer --max-messages 3`) são `internal_agent`, `internal_gather` e `internal_serializer`; uma leitura completa do tópico mostra também `internal_write` (e `internal_memstats`), todas com chave `telegraf-edge`;
+  - `internal_write`: `metrics_written=20`, `write_errors=0`, `metrics_dropped=0`;
+  - dois `up` seguidos: os três jobs `Exited (0)`; probe 7/7 `as_designed: true`.
+
+  As tabelas `internal_*` no InfluxDB (V6.3) dependem do input `platform.metrics` do `ingest.conf` e são verificadas na #6.

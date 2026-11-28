@@ -145,8 +145,13 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     fixo: o Compose recusa escalá-lo (\code{--scale scoring-engine=2} deixa um só contentor).\par
     \todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
     leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
-    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
-  {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
+    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}
+    \par\resp{edge, P2} O \code{telegraf-edge} publica com \code{required\_acks = -1}: uma métrica só sai do
+    buffer quando o broker confirma; sem confirmação volta a ser enviada, por isso o edge é at-least-once e o
+    duplicado nasce aí. Neutraliza-o a identidade do ponto: a cópia tem o mesmo measurement, tags e timestamp e
+    sobrescreve-se no InfluxDB (D9) \cite{helland2012idempotence}. \code{acks = 0} perderia métricas em silêncio.}
+  {\todo{E1, E3; \code{test\_crash\_and\_replay}}
+    \resp{edge, P2} \code{internal\_write} do edge: \code{metrics\_written=20}, \code{write\_errors=0}.}
 
 \ddr{D7}{Tópicos compactados para estado derivado}
   {\todo{Gonçalo}}
@@ -181,7 +186,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     (\code{name-not-resolved}). Um contentor na \code{field} não abre ligações para fora (\code{1.1.1.1:443}),
     em \code{stream} e \code{storage} sim. Com a \code{field} interna, as portas 9094, 8181, 8888 e 3000 continuam
     acessíveis do anfitrião e o simulador publica a heat completa. Dois \code{up} seguidos: os três jobs
-    \code{exited (0)}. \todo{guardar \code{evidence/A\_probe.json} e \code{V3\_ps.txt} na \#5}}
+    \code{exited (0)}. Relatório do probe numa plataforma limpa: \code{evidence/A\_probe.json}. O DNS do Docker
+    só resolve contentores a correr: com o motor em \code{Restarting}, o seu \code{name-not-resolved} não prova o
+    isolamento; um substituto com o alias \code{scoring-engine} na \code{stream} resolve a partir da \code{stream}
+    e não a partir da \code{field}. \todo{novo \code{A\_probe.json} e \code{V3\_ps.txt} com o motor a correr (\#3)}}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
   {\todo{Gonçalo}}
