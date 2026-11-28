@@ -154,9 +154,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
 \ddr{D8}{Três zonas de rede}
   {Três redes Docker \textit{bridge}: \code{field} (simulator, probe, kafka), \code{stream} (kafka, kafka-init,
     scoring-engine, telegraf-edge, telegraf-ingest, verify) e \code{storage} (influxdb3-core, explorer, grafana,
-    webhook, influxdb3-init, alarms-init, telegraf-ingest, verify). Só o \code{kafka} (field--stream) e o
-    \code{telegraf-ingest} (stream--storage) fazem de ponte; o \code{verify} é uma ferramenta de confiança em
-    stream e storage, nunca em field. A \code{field} é \code{internal: true}: um produtor não tem saída para fora.}
+    webhook, influxdb3-init, alarms-init, telegraf-ingest, verify). Os únicos serviços da plataforma que fazem de
+    ponte são o \code{kafka} (field--stream) e o \code{telegraf-ingest} (stream--storage); o \code{verify} também
+    liga \code{stream} e \code{storage}, mas é um job de verificação de confiança e nunca entra na \code{field}.
+    A \code{field} é \code{internal: true}: um produtor não tem saída para fora.}
   {(i) uma rede única (a do código inicial); (ii) uma rede por par de serviços que comunicam;
     (iii) as três zonas todas \code{internal}.}
   {Um contentor só resolve e alcança os nomes de serviços com quem partilha uma rede, por isso a rede é a fronteira
@@ -165,7 +166,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     estar ``dentro'' \cite{rose2020zerotrust}. Uma rede única deixaria o simulador escrever diretamente no InfluxDB
     ou no webhook; uma rede por par complica o compose sem ganho face às três zonas do enunciado. A \code{storage}
     não pode ser \code{internal}: o \code{influxdb3-core} descarrega os plugins (GitHub, PyPI) e o Docker não
-    publica portas de serviços só em redes internas (Grafana, Explorer). O probe prova a alcançabilidade TCP a partir
+    publica portas de serviços só em redes internas (Grafana, Explorer). Pela mesma razão a \code{stream} não é
+    \code{internal}: o \code{kafka} publica a porta 9094 para o anfitrião e, com a \code{field} interna, a
+    \code{stream} é a sua única rede não interna; com (iii) a 9094 deixava de ser publicada. O probe prova a alcançabilidade TCP a partir
     da \code{field} (só \code{kafka:9092}); \textbf{não} prova autenticação (o Kafka aceita qualquer cliente em
     PLAINTEXT), nem o que acontece dentro de uma zona, nem o acesso às portas publicadas em \code{127.0.0.1}
     a partir do anfitrião.}
