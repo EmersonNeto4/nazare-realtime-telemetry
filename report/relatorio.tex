@@ -152,11 +152,28 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
   {\todo{}}
 
 \ddr{D8}{Três zonas de rede}
-  {\todo{Gonçalo: tabela serviço $\rightarrow$ zonas}}
-  {\todo{uma rede única; uma rede por serviço}}
-  {\todo{Que serviço pertence a que zona e porquê. O que prova o probe (alcançabilidade TCP a partir da zona field)
-    e o que não prova (autenticação, tráfego dentro da mesma zona, portas no host). Fonte: \cite{rose2020zerotrust}}}
-  {\todo{\code{evidence/A\_probe.json}}}
+  {Três redes Docker \textit{bridge}: \code{field} (simulator, probe, kafka), \code{stream} (kafka, kafka-init,
+    scoring-engine, telegraf-edge, telegraf-ingest, verify) e \code{storage} (influxdb3-core, explorer, grafana,
+    webhook, influxdb3-init, alarms-init, telegraf-ingest, verify). Só o \code{kafka} (field--stream) e o
+    \code{telegraf-ingest} (stream--storage) fazem de ponte; o \code{verify} é uma ferramenta de confiança em
+    stream e storage, nunca em field. A \code{field} é \code{internal: true}: um produtor não tem saída para fora.}
+  {(i) uma rede única (a do código inicial); (ii) uma rede por par de serviços que comunicam;
+    (iii) as três zonas todas \code{internal}.}
+  {Um contentor só resolve e alcança os nomes de serviços com quem partilha uma rede, por isso a rede é a fronteira
+    de confiança: um produtor comprometido na \code{field} só vê o broker, e o InfluxDB só aceita escritas que
+    passaram pelo log (D1). É a segmentação que a arquitetura \textit{zero trust} recomenda: nenhum acesso por
+    estar ``dentro'' \cite{rose2020zerotrust}. Uma rede única deixaria o simulador escrever diretamente no InfluxDB
+    ou no webhook; uma rede por par complica o compose sem ganho face às três zonas do enunciado. A \code{storage}
+    não pode ser \code{internal}: o \code{influxdb3-core} descarrega os plugins (GitHub, PyPI) e o Docker não
+    publica portas de serviços só em redes internas (Grafana, Explorer). O probe prova a alcançabilidade TCP a partir
+    da \code{field} (só \code{kafka:9092}); \textbf{não} prova autenticação (o Kafka aceita qualquer cliente em
+    PLAINTEXT), nem o que acontece dentro de uma zona, nem o acesso às portas publicadas em \code{127.0.0.1}
+    a partir do anfitrião.}
+  {Probe: 7/7 linhas \code{as\_designed: true}; só \code{kafka:9092} responde, os restantes nomes nem se resolvem
+    (\code{name-not-resolved}). Um contentor na \code{field} não abre ligações para fora (\code{1.1.1.1:443}),
+    em \code{stream} e \code{storage} sim. Com a \code{field} interna, as portas 9094, 8181, 8888 e 3000 continuam
+    acessíveis do anfitrião e o simulador publica a heat completa. Dois \code{up} seguidos: os três jobs
+    \code{exited (0)}. \todo{guardar \code{evidence/A\_probe.json} e \code{V3\_ps.txt} na \#5}}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
   {\todo{Gonçalo}}
