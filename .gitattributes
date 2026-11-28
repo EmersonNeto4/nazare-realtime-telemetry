@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.ps1 text eol=crlf
 *.png binary
+
+# Material das aulas: fica no repo, mas fora do zip gerado com git archive
+aulas/ export-ignore

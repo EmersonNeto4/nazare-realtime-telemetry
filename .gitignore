@@ -5,9 +5,10 @@ __pycache__/
 *.pyc
 .venv/
 
-# Windows / OneDrive
+# Windows / OneDrive / macOS
 desktop.ini
 Thumbs.db
+.DS_Store
 
 # LaTeX (o PDF final entra no zip, não no repo)
 report/*.aux
@@ -25,5 +26,6 @@ report/relatorio.pdf
 *.zip
 .vscode/
 
-# Material das aulas (só local)
-aulas/
+# Material das aulas: entra no repo (referência), mas sem tokens.
+# telegraf.env da PL6 tem um token apiv3_ real de um lab antigo (V1.2 faz grep a apiv3_).
+aulas/PL6/SIC_PL_06_resources/telegraf.env
