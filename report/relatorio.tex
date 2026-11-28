@@ -140,7 +140,16 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
   {\todo{transações Kafka (exactly-once); at-most-once}}
   {\todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
     leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
-    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
+    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}
+    \par\resp{edge, P2} O \code{telegraf-edge} publica as suas métricas (\code{inputs.internal}) com
+    \code{required\_acks = -1}: o broker só confirma quando todas as réplicas em sincronia têm a mensagem
+    (com um só broker equivale a \code{1}, mas o significado mantém-se se o cluster crescer). Uma escrita sem
+    confirmação fica no buffer do agente e volta a ser tentada, por isso o edge também é at-least-once. O duplicado
+    tem o mesmo measurement, tags e timestamp e sobrescreve-se no InfluxDB (D9) \cite{helland2012idempotence}.
+    \code{acks = 0} perderia métricas em silêncio quando o broker falha. A chave da mensagem é a tag \code{host}
+    (\code{routing\_tag}, como pede o enunciado), fixada em \code{telegraf-edge} para ser estável entre recriações
+    do contentor; \code{version = "2.8.0"} fica explícito porque o Kafka 4.0 já não aceita versões do protocolo
+    anteriores à 2.1. Evidência: \code{internal\_write} com \code{metrics\_written=20}, \code{write\_errors=0}.}
   {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
 
 \ddr{D7}{Tópicos compactados para estado derivado}
