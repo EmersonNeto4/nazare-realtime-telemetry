@@ -11,7 +11,7 @@ simulador → **Kafka** → **scoring engine (nosso)** → Kafka → **Telegraf*
 - Enunciado: [Assignment_Nazare_Student.md](Assignment_Nazare_Student.md) (PDF em [docs/enunciado.pdf](docs/enunciado.pdf)).
 - Guia de validação do professor: [Validation_Guide_Student.md](Validation_Guide_Student.md). É o que a equipa docente faz à nossa entrega.
 - **Entrega: 14/12/2026** (zip `SIC_Nazare_<números>.zip` no Inforestudante). **Defesa: 15–16/12/2026**, 15 min por par.
-- Material das aulas (referência): `..\PL7` (InfluxDB 3, plugins, triggers), `..\PL9` (Kafka, Telegraf edge), `..\PL6` (TICK).
+- Material das aulas (referência): `aulas/PL7` (InfluxDB 3, plugins, triggers), `aulas/PL9` (Kafka, Telegraf edge), `aulas/PL6` (TICK). Ver secção "Material das aulas" no fim.
 
 ### Equipa e divisão
 
@@ -110,3 +110,6 @@ URLs: Grafana http://localhost:3000 (admin / `nazare-lab`), Explorer http://loca
 | C | `verify`: K1–K4 e I1–I3 `[PASS]` | `evidence/V5_verify_*.txt` |
 | D | clean start (`down -v` → token → `up`) com alarmes e dashboard sem intervenção | screenshots, `ps -a` |
 | E | E1–E4 com hipótese escrita **antes**, comandos, logs, `verify` | `evidence/E1…E4` |
+
+## Material das aulas
+A pasta aulas/ tem o material das aulas práticas (PL2 Docker, PL3 Build/Compose, PL4 Volumes/Redes, PL6 TICK, PL7 InfluxDB 3, PL9 Kafka). Usa-o como referência de estilo e configuração do professor (Compose, Kafka, Telegraf, InfluxDB, Grafana), mas não é o projeto. O enunciado está em docs/enunciado.pdf.

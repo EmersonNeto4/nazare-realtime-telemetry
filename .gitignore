@@ -24,3 +24,6 @@ report/relatorio.pdf
 # Entrega e editor
 *.zip
 .vscode/
+
+# Material das aulas (só local)
+aulas/
