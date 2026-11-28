@@ -164,3 +164,33 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - simulador (seed 2026, 5 min): `athlete_telemetry` = 4710; `ride_score` = 24 linhas para 30 mensagens (24 pares `(ride_id, ts)`); tipos Int64/Utf8/Float64 conforme o contrato;
   - `SHOW TABLES`: 5 tabelas `internal_*` (V6.3);
   - mensagens sintéticas (heat `HTEST`): janela cheia + vazia → 2 linhas (a vazia só com `count`); late duplicado → 1 linha; duas atualizações do leaderboard → 2 linhas com timestamps em ns (41 µs de diferença), a última com `pos=1`.
+
+### #12 — Alarmes: três triggers data-write do threshold_deadman_checks
+- **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D11 (e D13) · **PR/Issue:** #8
+- **Decisão:** em `do_alarms` (`scripts/setup/setup.sh`), depois do `notifier`, uma função `threshold` cria três triggers com os nomes do enunciado:
+
+  | Trigger | Spec | Condição | `trigger_count` | Severidade |
+  |---|---|---|---|---|
+  | `hr_critical` | `table:athlete_telemetry` | `hr_bpm>185` | 10 | CRITICAL |
+  | `signal_lost` | `table:athlete_window` | `count<20` | 1 | ERROR |
+  | `hs_advisory` | `table:buoy_conditions` | `hs_m>8` | 3 | WARN |
+
+  `senders=http`, `http_webhook_url=$WEBHOOK`. O `notification_text` é próprio, em português sem acentos e sem vírgulas (a vírgula separa os argumentos), com `$level`, o nome do alarme, `$actual` e `$row` (identifica o atleta ou a boia).
+- **Alternativas:** `signal_lost` como deadman check agendado; `trigger_count=1` em todos; severidades iguais; textos por omissão do plugin; textos em inglês ou com acentos.
+- **Porquê:**
+  - **Severidades:** CRITICAL é risco imediato de vida (queda longa com FC > 185); ERROR é não se saber o estado de um atleta (pode estar debaixo de água ou ser avaria); WARN é um aviso sobre o mar, sem pessoa envolvida.
+  - **Janela vazia em vez de deadman:** um trigger de escrita não corre sem escritas, e o deadman do plugin é por tabela e não por atleta, por isso nunca deteta um atleta calado enquanto os outros enviam. A janela com `count=0` do motor transforma a ausência numa escrita.
+  - **Textos:** o texto por omissão não diz que alarme é; `$row` traz o atleta, que é o que a equipa de segurança e o `verify` (A1, A2) procuram.
+- **Comportamento observado do plugin (para a defesa):**
+  - Conta violações consecutivas por `medição:campo:nível:<todas as tags>`; um valor que não viola põe o contador a 0.
+  - Ao chegar a `trigger_count` envia o alerta e o contador volta a 0, por isso uma violação longa repete o alerta.
+  - "Consecutivas" é pela ordem de escrita; um duplicado ou um replay volta a contar.
+  - A tag `phase` faz parte da chave: a contagem da FC é por atleta e fase.
+  - O payload no webhook é `{"message": "<texto>"}`. O plugin envia `notification_text` ao `notifier` (`/api/v3/engine/notify`, com o token) e este faz o POST ao webhook.
+- **Limitação:** `run` trata "already exists" como sucesso. Se se mudarem os argumentos de um trigger, o antigo mantém-se até um `docker compose down -v` (ou um `delete trigger`).
+- **Evidência (2026-11-28):**
+  - `alarms-init` duas vezes: 4 × `exists`, `exited (0)`, nenhum `FAILED`; os 4 triggers em `system.processing_engine_triggers`, `disabled=false`;
+  - simulador seed 2026, 5 min: 2 × `hr_critical` para `a01` (= `hr_sustained` esperado pelo cenário; `phase=wipeout`) e 2 × `hs_advisory` para `b01` (7 leituras seguidas > 8 m);
+  - `signal_lost` com janelas sintéticas: `count=0` → 1 alerta ERROR; `count=58` → nenhum. Log do plugin: `Alert sent to notification plugin with results: {'http': True}`.
+
+  `evidence/V6_webhook.txt` fica para quando o motor produzir janelas reais (#9, #11).
