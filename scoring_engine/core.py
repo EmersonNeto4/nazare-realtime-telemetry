@@ -94,14 +94,101 @@ class WindowAggregator:
     """
 
     def __init__(self, size_ms: int = 30_000, allowed_lateness_ms: int = 20_000, expected=(), empty_until=None):
-        raise NotImplementedError
+        self.size_ms = size_ms
+        self.allowed_lateness_ms = allowed_lateness_ms
+        self.expected = set(expected)  # athlete_id
+        self.empty_until = empty_until  # epoch ms (heat end); if None, no empty rows are produced
+        self.empty_from = None          # epoch ms (heat start), set by the engine; None -> earliest window seen
+        self.watermark = None           # epoch ms; if None, no records have been seen yet
+        # The watermark is moved ONLY by advance_watermark(): the engine owns the clock (minimum over partitions,
+        # DDR D4). If add() moved it to the largest ts seen, a partition running ahead would close windows early.
+        self.open = {}                  # (athlete_id, window_start) -> running state of an open window
+        self.closed = {}                # (athlete_id, window_start) -> mask (int) of the slots it contained
+        self._first_ws = None           # earliest window start seen (fallback for empty_from)
+        self._empty_next = None         # next window of the heat grid to check for empty rows
+
+    def _closable(self, ws: int) -> bool:
+        return self.watermark is not None and self.watermark >= ws + self.size_ms + self.allowed_lateness_ms
+
+    def _seen(self, ws: int) -> None:
+        if self._first_ws is None or ws < self._first_ws:
+            self._first_ws = ws
 
     def add(self, athlete_id, ts_ms, speed_kmh, hr_bpm, accel_g, src=None) -> str:
         """src = (partition, offset) of the Kafka record; used by low_water(). Return 'ok' | 'late' | 'dup'."""
-        raise NotImplementedError
+        ws = ts_ms - ts_ms % self.size_ms      # Python's % is never negative: correct also for ts < 0
+        slot = (ts_ms - ws) // SLOT_MS
+        bit = 1 << slot
+        key = (athlete_id, ws)
+        # 'dup' is decided before 'late': a copy of a reading that was already counted must never also go to the
+        # late side output, or it would be counted twice (conservation, check K4).
+        if key in self.closed:
+            return "dup" if self.closed[key] & bit else "late"
+        w = self.open.get(key)
+        if w is not None and w["mask"] & bit:
+            return "dup"
+        if self._closable(ws):
+            return "late"
+        if w is None:
+            w = self.open[key] = self._new_state()
+            self._seen(ws)
+        # Integer arithmetic (DDR D12): integer sums are exact, so the result does not depend on arrival order.
+        sp, hr, acc = round(speed_kmh * SPEED_SCALE), round(hr_bpm * HR_SCALE), round(accel_g * ACC_SCALE)
+        w["count"] += 1
+        w["mask"] |= bit
+        w["speed_sum"] += sp
+        w["hr_sum"] += hr
+        w["speed_max"] = sp if w["speed_max"] is None else max(w["speed_max"], sp)
+        w["hr_max"] = hr if w["hr_max"] is None else max(w["hr_max"], hr)
+        w["acc_max"] = acc if w["acc_max"] is None else max(w["acc_max"], acc)
+        if src is not None:                    # lowest offset per partition still needed by this window
+            p, off = src
+            if p not in w["src"] or off < w["src"][p]:
+                w["src"][p] = off
+        return "ok"
+
+    @staticmethod
+    def _new_state() -> dict:
+        return {"count": 0, "mask": 0, "speed_sum": 0, "hr_sum": 0,
+                "speed_max": None, "hr_max": None, "acc_max": None, "src": {}}
 
     def advance_watermark(self, ts_ms: int) -> None:
-        raise NotImplementedError
+        if self.watermark is None or ts_ms > self.watermark:   # never moves backwards
+            self.watermark = ts_ms
+
+    def _row(self, athlete_id: str, ws: int, w: dict) -> dict:
+        n = w["count"]
+
+        def mean(total, scale):
+            return total / (n * scale) if n else None      # one division at the end; None = no data
+
+        def peak(value, scale):
+            return value / scale if value is not None else None
+
+        return {"athlete_id": athlete_id, "window_start": ws, "window_end": ws + self.size_ms, "count": n,
+                "speed_mean": mean(w["speed_sum"], SPEED_SCALE), "speed_max": peak(w["speed_max"], SPEED_SCALE),
+                "hr_mean": mean(w["hr_sum"], HR_SCALE), "hr_max": peak(w["hr_max"], HR_SCALE),
+                "accel_max": peak(w["acc_max"], ACC_SCALE), "mask": format(w["mask"], "x")}
+
+    def _empty_rows(self, flush: bool) -> list[dict]:
+        """Rows with count 0 for expected athletes without data in a window of the heat grid that can be closed.
+        Without them a write-triggered alarm could never see a silent athlete (DDR D11)."""
+        if not self.expected or self.empty_until is None:
+            return []
+        start = self.empty_from if self.empty_from is not None else self._first_ws
+        if start is None:
+            return []
+        ws = start - start % self.size_ms if self._empty_next is None else self._empty_next
+        rows = []
+        while ws < self.empty_until and (flush or self._closable(ws)):
+            for athlete_id in sorted(self.expected):
+                key = (athlete_id, ws)
+                if key not in self.open and key not in self.closed:
+                    self.closed[key] = 0
+                    rows.append(self._row(athlete_id, ws, self._new_state()))
+            ws += self.size_ms
+        self._empty_next = ws
+        return rows
 
     def pop_closed(self, flush: bool = False) -> list[dict]:
         """Close every window the watermark has passed (all windows if flush=True) and return one dict per
@@ -109,13 +196,24 @@ class WindowAggregator:
         accel_max, mask (hex string). Sorted by (window_start, athlete_id).
         For every expected athlete that sent nothing in a window inside the heat, return a row with count 0
         (see Q3.4: why is an empty row needed?)."""
-        raise NotImplementedError
+        rows = []
+        for key in [k for k in self.open if flush or self._closable(k[1])]:
+            w = self.open.pop(key)
+            self.closed[key] = w["mask"]       # a closed window is not forgotten: its mask tells dup from late
+            rows.append(self._row(key[0], key[1], w))
+        rows += self._empty_rows(flush)
+        rows.sort(key=lambda r: (r["window_start"], r["athlete_id"]))
+        return rows
 
     def restore_closed(self, athlete_id: str, window_start: int, mask_hex: str) -> None:
         """Re-register a window that was emitted before a restart."""
-        raise NotImplementedError
+        key = (athlete_id, int(window_start))
+        self.open.pop(key, None)
+        self.closed[key] = int(mask_hex, 16)
+        self._seen(key[1])
 
     def low_water(self, next_offsets: dict) -> dict:
         """For each partition in next_offsets, the offset that may be committed without losing records that
         still belong to an open window."""
-        raise NotImplementedError
+        return {p: min([nxt] + [w["src"][p] for w in self.open.values() if p in w["src"]])
+                for p, nxt in next_offsets.items()}

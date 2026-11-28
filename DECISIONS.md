@@ -63,3 +63,15 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** última mensagem a chegar ganha; last-write-wins pelo `ts`; guardar todas as revisões; ignorar o empate no mesmo `rev` (ficaria a primeira a chegar, dependente da ordem).
 - **Porquê:** o máximo é comutativo, associativo e idempotente, o que torna o resultado independente da ordem, dos lotes e dos duplicados ou replays (Shapiro et al. 2011). O `ts` é igual em todas as revisões de uma onda, por isso não serve para as ordenar.
 - **Evidência:** 7 testes públicos + 4 em `tests/test_leaderboard_extra.py`; 10 seeds × 20 ordens aleatórias iguais à referência do simulador.
+
+### #7 — WindowAggregator: relógio, veredictos, janelas vazias e aritmética inteira
+- **Data:** 2026-11-27 · **Quem:** Emerson · **DDR:** D3, D11, D12 · **PR/Issue:** #2
+- **Decisão:**
+  1. `add()` **não** mexe na watermark; só `advance_watermark()` a move, e nunca para trás. O relógio é do engine (mínimo entre partições, #3).
+  2. Ordem dos veredictos: `dup` (slot já contado, em janela aberta ou fechada) → `late` (janela fechada ou fechável) → `ok`.
+  3. Janelas vazias: grelha `[empty_from, empty_until)`. O `empty_from` (início da heat) é dado pelo engine; se faltar, usa-se a primeira janela vista. Cada atleta de `expected` sem dados numa janela fechável recebe `count = 0`, e a janela fica no registo com máscara 0, para não ser emitida duas vezes.
+  4. Estatísticas em inteiros (escalas 100/10/100, com `round`); a média faz uma só divisão no fim.
+  5. Numa janela vazia, `speed_mean`, `speed_max`, `hr_mean`, `hr_max` e `accel_max` são `null`. **A combinar com o Gonçalo (#6):** estes campos têm de ter `optional = true` no `ingest.conf`. Se o Telegraf não aceitar `null`, o engine (#3) omite-os ao publicar.
+- **Alternativas:** `add()` avançar a watermark para o maior `ts` (o docstring original sugere-o); `late` antes de `dup`; gerar vazias só para janelas onde outro atleta teve dados; `0` nas estatísticas das vazias; somar `float`.
+- **Porquê:** (1) com a watermark pelo máximo, uma partição adiantada fecharia janelas de outras partições ainda atrasadas (D4). (2) Um duplicado de uma leitura contada não pode também ir para o side output (K4). (3) O alarme `signal_lost` precisa de uma linha quando não chegam dados (D11). (4) A soma de `float` depende da ordem (D12). (5) `null` é a verdade ("sem dados"); `0` faria o batimento cair para 0 no Grafana.
+- **Evidência:** 4 testes públicos + 7 em `tests/test_window_extra.py`; com relógio ideal, 7 seeds (7 e 10 min) iguais ao oráculo do simulador (contagens, atrasados, conservação, vazias só para o atleta silencioso).

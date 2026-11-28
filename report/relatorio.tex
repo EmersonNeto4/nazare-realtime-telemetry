@@ -87,11 +87,24 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
   {\todo{}}
 
 \ddr{D3}{Janelas em event time com allowed lateness e side output para atrasados}
-  {\todo{Emerson}}
-  {\todo{processing time; descartar os atrasados; lateness maior}}
-  {\todo{Porquê não processing time? Preço de uma lateness maior (latência + estado). Porquê side output e não descartar
-    (conservação K4, auditoria). Fonte: \cite{akidau2015dataflow}}}
-  {\todo{testes públicos (\code{test\_window\_stays\_open\_during\_allowed\_lateness}); K2, K3}}
+  {Janelas tumbling de 30\,s por atleta, alinhadas à época ($\mathit{ws} = \mathit{ts} - \mathit{ts} \bmod 30\,000$),
+    definidas pelo \code{ts} do dispositivo. Uma janela fecha quando a watermark atinge $\mathit{ws}+30\,\mathrm{s}+20\,\mathrm{s}$.
+    Cada leitura recebe um veredicto: \code{dup} se o seu slot de 500\,ms já foi contado (aberta ou fechada),
+    \code{late} se a janela já fechou ou fecharia com a watermark atual, \code{ok} caso contrário. As leituras
+    \code{late} vão para \code{nazare.telemetry.late}. As janelas fechadas ficam registadas com a máscara dos slots.}
+  {(i) processing time; (ii) descartar as leituras atrasadas; (iii) allowed lateness maior (p.ex.\ 60\,s).}
+  {Em processing time, a janela de uma leitura dependeria do atraso da rede: um replay depois de um crash
+    daria contagens diferentes, e o resultado não seria determinista. O event time faz a janela depender só do
+    dado \cite{akidau2015dataflow}. A allowed lateness troca latência e estado por completude: com 20\,s, as
+    leituras com atraso de 2--12\,s contam e as de 60--75\,s não. Uma lateness de 60\,s atrasaria cada linha e
+    cada alarme \texttt{signal\_lost} mais 40\,s e manteria mais janelas em memória. O side output, em vez de
+    descartar, preserva a conservação $\mathit{contadas} + \mathit{late} = \mathit{enviadas}$ (K4, I2) e deixa
+    auditar a perda. O \code{dup} é decidido antes do \code{late}: uma cópia de uma leitura já contada nunca pode
+    ir também para o side output. \code{late} é um veredicto sobre a watermark no momento da chegada, não sobre a
+    idade da leitura.}
+  {4 testes públicos de \code{WindowTests} + 7 nossos (\code{tests/test\_window\_extra.py}). Com o relógio ideal,
+    7 seeds (de 7 e 10\,min) reproduzem exatamente as contagens, os atrasados (25--52 por heat) e a conservação
+    do oráculo do simulador. \todo{K2--K4 do verify depois da \#9}}
 
 \ddr{D4}{Watermark a partir do progresso por partição; a boia como relógio extra}
   {\todo{Emerson}}
@@ -168,11 +181,18 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
   {\todo{\code{evidence/V6\_webhook.txt}; A1--A3}}
 
 \ddr{D12}{Aritmética inteira nas estatísticas das janelas}
-  {\todo{Emerson}}
-  {\todo{somar \code{float} diretamente}}
-  {\todo{Porque é que a ordem de chegada muda uma média em vírgula flutuante (soma não associativa) e porque importa aqui
-    (saída determinística, chave/valor iguais num replay). Fonte: \cite{goldberg1991floating}}}
-  {\todo{\code{test\_counts\_and\_stats\_are\_exact}; replay produz valores idênticos}}
+  {Cada valor é convertido para inteiro na escala das suas casas decimais (velocidade $\times100$,
+    batimento $\times10$, aceleração $\times100$, com \code{round}). Somas e máximos são inteiros, e a média faz
+    uma só divisão no fecho da janela. Numa janela vazia, as estatísticas são \code{null} (não há dados).}
+  {(i) somar \code{float} à medida que as leituras chegam; (ii) \code{decimal.Decimal}.}
+  {A soma em vírgula flutuante não é associativa: $(0.1+0.2)+0.3 \neq 0.1+(0.2+0.3)$ \cite{goldberg1991floating}.
+    Como as partições se intercalam de forma diferente em cada execução, e num replay depois de um crash, a mesma
+    janela daria médias diferentes no último bit. A saída deixaria de ser determinista: o valor publicado para a
+    chave \code{atleta|ws} mudaria entre a execução original e o replay. A soma de inteiros é exata, logo
+    comutativa e associativa. \code{Decimal} resolveria o mesmo problema, mas é mais lento e não seria
+    serializável em JSON sem conversão.}
+  {\code{test\_counts\_and\_stats\_are\_exact}; teste nosso em que as 720 ordens de chegada de 6 leituras dão
+    exatamente a mesma média (o mesmo teste confirma que, em \code{float}, a soma depende da ordem).}
 
 \ddr{D13}{Contentores, imagens fixas, segredos e plataforma como código}
   {\todo{Gonçalo}}
