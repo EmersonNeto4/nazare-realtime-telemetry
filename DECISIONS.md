@@ -94,7 +94,12 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). **É provisório para o `scoring-engine` (revisão do #29):** o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`); da própria stream, `scoring-engine` também dava `name-not-resolved`. Prova provisória: um substituto com o alias `scoring-engine` na stream (`python -m http.server 9999`) resolve e aceita ligação a partir da stream, dá `name-not-resolved` a partir da field, e o probe marca-o `as_designed: true`. Depois da #3, com o motor `Up`, voltar a gerar o `A_probe.json` e guardar a resolução a partir da stream. O `V3_ps.txt` fica para a mesma altura.
+  O primeiro `evidence/A_probe.json` (na #7) era provisório para o `scoring-engine` (revisão do #29): o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`), por isso o `name-not-resolved` dele não distinguia "isolado" de "em baixo".
+
+  **Evidência definitiva (#33, 2026-11-30, depois do #32):** numa plataforma limpa (`down -v`, token novo, dois `up`), com os 8 serviços `running` e `RestartCount=0` em todos:
+  - `evidence/V3_ps.txt`: as duas saídas do `ps -a` (3 jobs `Exited (0)` nas duas vezes);
+  - `evidence/A_probe.json`: 7/7 `as_designed: true`, com o motor a correr;
+  - `evidence/A_dns.txt`: resolução por zona. Da field só o `kafka`; da stream o `scoring-engine`, o `kafka` e o `telegraf-ingest`; da storage o `telegraf-ingest`, o `influxdb3-core`, o `grafana` e o `webhook`.
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
@@ -161,7 +166,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **`max_undelivered_messages`:** limita o que um input tem lido mas ainda não escrito. Com o InfluxDB em baixo (E2), o input pára nesse limite e o Kafka guarda o resto. Os valores acompanham o volume de cada tópico (telemetria 2000 > janelas 1000 > late/platform 500 > ride/leaderboard 200). A soma (4900) fica muito abaixo do `metric_buffer_limit` (50000), por isso o buffer do agente nunca enche nem descarta métricas.
 - **Observações:**
   - **Revisões de `ride_score`:** têm as mesmas tags e o mesmo `ts`, por isso fica a última que **chega**, que não é necessariamente a de `rev` maior. Na seed 2026, `a06-R2` chegou com rev 2 e depois com rev 1, e o InfluxDB ficou com rev 1 (score 39 em vez de 27). Responde à pergunta da secção 10 do enunciado. Segue-se o contrato e documenta-se em D9; a classificação correta vem do merge do motor pelo `(rev, …)` (D5). (Não serve consultar `MAX(rev)`: a revisão sobrescrita já não existe no InfluxDB; revisão do #30.)
-  - **Leaderboard sem idempotência (revisão do #30):** com a hora de chegada, um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É inofensivo porque só conta a última linha por atleta e o tópico tem 1 partição: a ordem é preservada e a última linha escrita é sempre o estado final.
+  - **Leaderboard sem idempotência (revisão do #30):** com a hora de chegada, um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É inofensivo porque só conta a última linha por atleta e o tópico tem 1 partição: a ordem é preservada e a última linha escrita é sempre o estado final. **Mas não é instantâneo (revisão do #32, #33):** depois de um restart, o motor relê as notas e o controlo desde o início (`main.py`, linha 126) e volta a publicar a história toda do leaderboard (o `heat_start` com todos a 0 e depois nota a nota). Enquanto o replay dura, a última linha por atleta no InfluxDB, e o painel do Grafana, mostra uma classificação antiga. O estado final fica certo (K1, I3). Hipótese a confirmar na E1 (#13).
   - **Janelas vazias:** os stats `null` são ignorados pelo `json_v2` (sem erro); a linha fica só com `count=0`.
 - **Evidência (2026-11-28):**
   - `Loaded inputs: kafka_consumer (7x)`, 7 consumer groups `nazare-ingest-*`, nenhum `E!`; dois `up` seguidos: os três jobs `Exited (0)`;
