@@ -1,0 +1,44 @@
+23:33:56  # E2 timeline - seed 12, 10 min, speedup 4; clean platform (down -v, new token, up -d --build)
+23:33:56  $ docker compose --profile run run --rm simulator --seed 12 --heat-minutes 10 --speedup 4   (terminal 1)
+23:33:57  lag: ingest-platform=0 scoring-engine=0 
+23:34:06  lag: ingest-platform=0 scoring-engine=0 
+23:34:15  lag: ingest-platform=0 scoring-engine=7 
+23:34:25  lag: ingest-buoy=2 ingest-leaderboard=0 ingest-platform=0 ingest-telemetry=125 scoring-engine=593 
+23:34:34  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-telemetry=88 ingest-window=0 scoring-engine=724 
+23:34:43  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=166 ingest-window=8 scoring-engine=352 
+23:34:52  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=119 ingest-window=0 scoring-engine=463 
+23:35:00  t=+64s  $ docker compose stop influxdb3-core
+23:35:01  t=+65s  influxdb3-core: exited
+23:35:02  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=87 ingest-window=0 scoring-engine=586 
+23:35:11  lag: ingest-buoy=8 ingest-late=1 ingest-leaderboard=3 ingest-platform=5 ingest-ride=1 ingest-telemetry=675 ingest-window=8 scoring-engine=697 
+23:35:20  lag: ingest-buoy=16 ingest-late=2 ingest-leaderboard=3 ingest-platform=10 ingest-ride=1 ingest-telemetry=1274 ingest-window=24 scoring-engine=331 
+23:35:30  lag: ingest-buoy=23 ingest-late=3 ingest-leaderboard=11 ingest-platform=15 ingest-ride=4 ingest-telemetry=1801 ingest-window=32 scoring-engine=375 
+23:35:39  lag: ingest-buoy=30 ingest-late=3 ingest-leaderboard=14 ingest-platform=20 ingest-ride=5 ingest-telemetry=2365 ingest-window=40 scoring-engine=521 
+23:35:48  lag: ingest-buoy=38 ingest-late=7 ingest-leaderboard=23 ingest-platform=20 ingest-ride=9 ingest-telemetry=2954 ingest-window=48 scoring-engine=667 
+23:35:56  t=+120s  $ docker compose start influxdb3-core
+23:36:02  t=+126s  influxdb3-core healthy
+23:36:03  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=136 ingest-window=0 scoring-engine=648 
+23:36:12  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=2 ingest-platform=0 ingest-ride=2 ingest-telemetry=80 ingest-window=0 scoring-engine=750 
+23:36:21  lag: ingest-buoy=2 ingest-late=1 ingest-leaderboard=3 ingest-platform=0 ingest-ride=1 ingest-telemetry=164 ingest-window=0 scoring-engine=384 
+23:36:30  lag: ingest-buoy=2 ingest-late=1 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=116 ingest-window=0 scoring-engine=495 
+23:36:40  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=72 ingest-window=0 scoring-engine=619 
+23:36:49  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=5 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=484 
+23:36:58  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0 
+23:37:07  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0 
+23:37:17  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0 
+23:37:26  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0 
+23:37:26  t=+210s  simulator: done: 9708 messages sent
+23:37:26  t=+210s  all ingest groups at lag 0; waiting 60 s for the last windows before verify
+23:38:26  t=+270s  $ docker compose --profile tools run --rm verify --seed 12 --heat-minutes 10
+[PASS] K1  8 rows on the leaderboard topic, expected 8
+[PASS] K2  159 counted windows, 0 differ from the reference
+[PASS] K3  27 late readings, reference 27, symmetric difference 0
+[PASS] K4  counted 9483 + late 27 = 9510, sent 9510
+[PASS] I1  9510 rows, expected 9510
+[PASS] I2  window sum 9483 + late 27 = 9510, sent 9510
+[PASS] I3  latest leaderboard row per athlete
+[PASS] A1  alert for ['a03']
+[PASS] A2  alert for ['a05']
+[PASS] A3  sea-state alert
+[warn] G1  dashboard found: True, 0 panels, 0 with a query
+23:38:27  end
