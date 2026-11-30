@@ -256,12 +256,16 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     por quem não escreveu as mensagens. Na E2 viu-se o mecanismo: com o InfluxDB parado, o offset confirmado de
     todos os groups do ingest ficou parado e o lag cresceu ao ritmo da produção; o limite
     \code{max\_undelivered\_messages} não se vê no lag, porque o lag conta também o que o Telegraf já leu e
-    ainda não confirmou.}
+    ainda não confirmou. A E4 mediu-o por dentro: o input da telemetria deixa de ler com 2000 mensagens por
+    confirmar, o buffer do agente estabiliza e o excesso fica no Kafka. Uma paragem longa custa lag, não memória
+    nem perdas.}
   {Sete groups \code{nazare-ingest-*} no \code{kafka-consumer-groups.sh --list}; depois de \code{kill} e
     \code{start} do ingest, lag 0 e as mesmas 4710 linhas (decisão \#9). E2 (seed 12, InfluxDB parado 56\,s):
     27 escritas falhadas (\code{no such host}), nenhuma métrica descartada; lag da telemetria de 87 para 2954
     ($\approx$62/s) e de volta a $\approx$100 7\,s depois do \code{start}; I1--I3 \code{[PASS]} com 9510 linhas
-    (\code{evidence/E2\_*}).}
+    (\code{evidence/E2\_*}). E4 (mesma perturbação, com as métricas internas do ingest): \code{metrics\_gathered}
+    da telemetria parado em 4805 durante 20\,s ($\approx$2000 por confirmar); buffer em 2153 aos 35\,s e 2255 no
+    fim da paragem, com o lag em 3077; 0 métricas descartadas (\code{evidence/E4\_*}).}
 
 \ddr{D11}{Desenho dos alarmes, em particular o atleta silencioso}
   {Três triggers \textit{data-write} do plugin \code{threshold\_deadman\_checks}, criados pelo job
@@ -367,7 +371,12 @@ E2 & InfluxDB parado 60\,s: o Telegraf não confirma o que não escreveu, o lag 
   & Confirmada, exceto o limite: o lag conta o que foi lido sem confirmar, por isso não pára no limite
   (que limita a memória, não o lag). Não perder vem de confirmar só depois de escrever (D10). \\
 E3 & \todo{reset de offsets da telemetria} & & \\
-E4 & \todo{à nossa escolha} & & \\
+E4 & O \code{max\_undelivered\_messages} visto por dentro (a H2 refutada da E2): com o InfluxDB parado, o buffer
+  do ingest estabiliza perto de 2000--2200 em $\approx$30\,s, e o lag continua a subir.
+  & Telemetria deixa de ser lida em 4805 ($\approx$2000 por confirmar); buffer 2153 aos 35\,s, 2255 no fim; lag
+  3077; 0 descartadas; esvazia em $<$10\,s; I1--I3 \code{[PASS]}.
+  & Confirmada: o limite protege a memória do Telegraf, e o Kafka guarda o excesso. O lag mede o que não foi
+  confirmado, não o que está em memória (D10). \\
 \bottomrule
 \end{tabularx}
 \caption{Experiências E1--E4. Comandos, logs e saídas do \code{verify} em \code{evidence/}.}
@@ -389,6 +398,8 @@ Ficheiro em \code{evidence/} & O que prova \\
 \code{V6\_webhook.txt} & alarmes recebidos (D11) \\
 \code{E2\_stop\_influx.md}, \code{E2\_timeline.txt}, \code{E2\_telegraf.log}, \code{E2\_verify\_seed12.txt}
   & E2: hipótese, linha temporal com lags, logs do Telegraf e \code{verify} (D10, D11) \\
+\code{E4\_max\_undelivered.md}, \code{E4\_buffer.txt}, \code{E4\_timeline.txt}, \code{E4\_verify\_seed12.txt}, \code{E4/}
+  & E4: hipótese, buffer do ingest, lags, \code{verify} e configuração só da experiência (D10) \\
 \todo{completar} & \\
 \bottomrule
 \end{tabularx}

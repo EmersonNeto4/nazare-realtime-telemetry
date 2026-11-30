@@ -236,3 +236,25 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria.
   - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem.
 - **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
+
+### #16 — E4: o `max_undelivered_messages` visto por dentro do Telegraf
+- **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10 · **PR/Issue:** #16
+- **Decisão (escolha da experiência):** de entre as opções (A: medir o limite por dentro; B: publicar a bateria duas vezes; C: parar o Kafka), escolhemos a **A**:
+  - testa a explicação que demos à H2 refutada da E2;
+  - é da área P2 (D10);
+  - tem uma previsão numérica que podia falhar.
+
+  A B testa sobretudo o motor (área P1). A C podia partir o simulador, que não podemos alterar.
+- **Decisão (método):**
+  - a mesma perturbação da E2, com uma configuração **só da experiência** em `evidence/E4/`: um overlay do compose que monta um conf extra em `/etc/telegraf/telegraf.d/` do `telegraf-ingest`, com `inputs.internal` (`per_instance`) e `outputs.file` para o log;
+  - o `compose.yaml` e o `ingest.conf` entregues não mudam;
+  - a hipótese e a configuração foram confirmadas num commit antes de correr (`e9bb973`, 23:47:12 UTC).
+- **Alternativas de medição:**
+  - pôr o `inputs.internal` no `ingest.conf` entregue (mudaria a plataforma por causa de uma experiência);
+  - ler a posição do consumidor no Kafka (o `kafka-consumer-groups.sh` só mostra o offset confirmado).
+- **Resultados:**
+  - **H1 confirmada:** o `metrics_gathered` da telemetria parou em 4805 durante 20 s (cerca de 2000 lidas por confirmar). O buffer chegou a 2153 aos 35 s e subiu devagar até 2255, com os inputs pequenos e as métricas internas, um pouco acima do previsto (2050–2200).
+  - **H2 confirmada:** lag 3077 com o buffer em cerca de 2200; cerca de 900 mensagens ficaram no Kafka.
+  - **H3 confirmada:** o buffer esvaziou em menos de 10 s; 0 descartadas; I1–I3 `[PASS]`. O input leu 9538 mensagens de telemetria, igual às enviadas (9510 + 28 duplicados), sem releituras.
+- **Consequência:** a explicação da E2 fica provada. D10 passa a dizer que o limite protege a memória do Telegraf e que o excesso fica no Kafka: uma paragem longa custa lag, não perdas.
+- **Nota de Git:** o ramo `exp/e4-max-undelivered` recebeu `exp/e2-stop-influx` por merge (e não por rebase, que reescreveria a data do commit da hipótese), porque a E4 edita as mesmas linhas de D10, da tabela das experiências e do índice que a E2.
