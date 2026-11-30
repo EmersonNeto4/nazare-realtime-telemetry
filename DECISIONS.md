@@ -75,6 +75,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** `add()` avançar a watermark para o maior `ts` (o docstring original sugere-o); `late` antes de `dup`; gerar vazias só para janelas onde outro atleta teve dados; `0` nas estatísticas das vazias; somar `float`.
 - **Porquê:** (1) com a watermark pelo máximo, uma partição adiantada fecharia janelas de outras partições ainda atrasadas (D4). (2) Um duplicado de uma leitura contada não pode também ir para o side output (K4). (3) O alarme `signal_lost` precisa de uma linha quando não chegam dados (D11). (4) A soma de `float` depende da ordem (D12). (5) `null` é a verdade ("sem dados"); `0` faria o batimento cair para 0 no Grafana.
 - **Evidência:** 4 testes públicos + 7 em `tests/test_window_extra.py`; com relógio ideal, 7 seeds (7 e 10 min) iguais ao oráculo do simulador (contagens, atrasados, conservação, vazias só para o atleta silencioso).
+- **Atualização (2026-11-28, #13):** o ponto 5 ficou resolvido no #30. O `json_v2` do Telegraf 1.40 ignora os campos a `null` e escreve só `count = 0`, por isso o engine publica as janelas vazias tal como saem do `core.py` e não é preciso `optional = true`.
 
 ### #8 — Três zonas de rede no compose (field, stream, storage)
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D8 · **PR/Issue:** #4
@@ -205,3 +206,18 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - `signal_lost` com janelas sintéticas: `count=0` → 1 alerta ERROR; `count=58` → nenhum. Log do plugin: `Alert sent to notification plugin with results: {'http': True}`.
 
   `evidence/V6_webhook.txt` fica para quando o motor produzir janelas reais (#9, #11).
+
+### #13 — Engine: relógio pelo mínimo, idle, `heat_id` e saídas
+- **Data:** 2026-11-28 · **Quem:** Emerson · **DDR:** D4, D6 · **PR/Issue:** #3
+- **Decisão:**
+  1. Relógio: por cada partição registada com `add_source` (4 de telemetria + boia) guarda-se o maior `ts`. A watermark é o mínimo sobre as partições que não estão idle e nunca recua (o `advance_watermark` ignora valores mais baixos).
+  2. **Uma partição ativa ainda sem leituras segura o relógio** (o mínimo não é calculado só com as outras).
+  3. Todas as partições idle → o relógio fica onde está.
+  4. Só a telemetria e a boia atualizam o relógio. Notas e controlo não, mesmo trazendo `ts`.
+  5. Em `handle`: relógio → `add` → `_advance()` no fim, para todos os tipos. Uma leitura nunca fica `late` pelo seu próprio avanço, porque a sua janela só fecha a `ws + 50 s` e o `ts` dela é menor do que isso.
+  6. `heat_id`: o do `heat_start`. Até ele chegar, usa-se o da primeira mensagem que o traga, porque nos testes a telemetria e as notas podem chegar antes do controlo. Vai nas três saídas, incluindo as janelas vazias.
+  7. Leaderboard: guarda-se a última classificação publicada e publica-se só o `diff`, também no `heat_start` (os atletas registados aparecem com 0). `ride_applied` / `ride_ignored` contam se a mensagem mudou o estado, não se a onda é `void`.
+  8. Uma só heat por plataforma, como diz o Validation Guide ("one heat per platform"). Não há lógica para várias heats.
+- **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
+- **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
+- **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.

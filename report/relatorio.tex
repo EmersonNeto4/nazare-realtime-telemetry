@@ -107,12 +107,28 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     do oráculo do simulador. \todo{K2--K4 do verify depois da \#9}}
 
 \ddr{D4}{Watermark a partir do progresso por partição; a boia como relógio extra}
-  {\todo{Emerson}}
-  {\todo{máximo em vez de mínimo; watermark por atleta; sem regra de idle}}
-  {\todo{Porquê o mínimo? O que corre mal no catch-up após restart se uma partição se adiantou?
-    Últimas janelas da heat sem a boia. Partição silenciosa e regra de idle; o atleta silencioso partilha partição.
-    Fonte: \cite{akidau2013millwheel,li2008outoforder}}}
-  {\todo{\code{test\_crash\_and\_replay} com \code{replay\_jitter\_ms}; K3}}
+  {Por cada partição de relógio (4 de telemetria e a da boia) guarda-se o maior \code{ts} visto. A watermark é o
+    \emph{mínimo} desses valores sobre as partições ativas e nunca recua. Uma partição ativa ainda sem leituras
+    segura o relógio. Uma partição em dia com o log e calada há 2\,s fica \emph{idle} e deixa de contar (decide-o o
+    \code{main.py}). Com todas idle, o relógio fica onde está. As notas e o controlo não contam para o relógio.}
+  {(i) o máximo; (ii) uma watermark por atleta; (iii) o mínimo sem a regra de idle; (iv) só a telemetria, sem a boia.}
+  {O Kafka só ordena dentro de uma partição, por isso o progresso mede-se por partição. O mínimo é a única
+    afirmação verdadeira para todas: ``nenhuma vai voltar a entregar algo anterior a $t$'', a low watermark do
+    MillWheel \cite{akidau2013millwheel,li2008outoforder}. Depois de um restart, o atraso acumulado é lido em lotes
+    grandes. Com (i), uma partição 60\,s adiantada fecharia janelas cujas leituras ainda estão por ler noutras
+    partições, que passariam a \code{late}, e o resultado dependeria do crash. Pela mesma razão, uma partição ainda
+    sem leituras não pode ser ignorada. O mínimo pode atrasar-se, mas nunca se adianta: uma partição só sai do
+    cálculo quando já não tem nada por entregar. O custo é a watermark ficar uns segundos atrás do relógio ideal.
+    Sem (iii), o único atleta de uma partição calado 45\,s prenderia o relógio e todas as janelas e alarmes
+    durante 45\,s (o simulador põe o atleta silencioso numa partição com outro). Em (iv), no fim da heat os atletas
+    param, a telemetria fica idle e a última janela, que fecha a $\mathit{fim}+20$\,s, nunca seria publicada.
+    A boia continua a enviar e fecha-a. Com (ii), o relógio do atleta silencioso não andaria, e a sua janela vazia
+    e o \code{signal\_lost} nunca sairiam.}
+  {8 testes em \code{tests/test\_engine\_extra.py} (um por regra); \code{test\_crash\_and\_replay}, também com
+    \code{replay\_jitter\_ms = 60\,000}; \code{check\_other\_seeds.py} em 7 seeds $\times$ 4 variantes
+    (\code{evidence/V2\_engine.txt}). Ignorar as partições ainda sem leituras faz falhar o
+    \code{test\_crash\_and\_replay} (perdem-se janelas). Na plataforma, seed 2026: $9462 + 48 = 9510$ e 0 janelas
+    abertas no fim. \todo{K3 do verify depois da \#9}}
 
 \ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
   {Para cada \code{ride\_id} guarda-se apenas a maior versão vista, segundo a ordem total
@@ -136,22 +152,25 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     reproduzem a classificação de referência do simulador. \todo{K1 do verify depois da \#9}}
 
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
-  {\todo{Emerson}}
-  {\todo{transações Kafka (exactly-once); at-most-once}}
-  {\resp{motor único, P2} O \code{main.py} usa \code{consumer.assign(...)} e não \code{subscribe(...)}: com
-    \code{assign} o Kafka não reparte as partições pelos membros do consumer group. Dois motores no mesmo group
-    leriam ambos todas as partições, publicariam cada saída duas vezes e sobrescreveriam os commits um do outro, e
-    o offset confirmado deixaria de ser o low-water de quem produziu. Por isso o serviço tem \code{container\_name}
-    fixo: o Compose recusa escalá-lo (\code{--scale scoring-engine=2} deixa um só contentor).\par
-    \todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
-    leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
-    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}
-    \par\resp{edge, P2} O \code{telegraf-edge} publica com \code{required\_acks = -1}: uma métrica só sai do
-    buffer quando o broker confirma; sem confirmação volta a ser enviada, por isso o edge é at-least-once e o
-    duplicado nasce aí. Neutraliza-o a identidade do ponto: a cópia tem o mesmo measurement, tags e timestamp e
-    sobrescreve-se no InfluxDB (D9) \cite{helland2012idempotence}. \code{acks = 0} perderia métricas em silêncio.}
-  {\todo{E1, E3; \code{test\_crash\_and\_replay}}
-    \resp{edge, P2} \code{internal\_write} do edge: \code{metrics\_written=20}, \code{write\_errors=0}.}
+  {O motor faz o flush das saídas (\code{acks=all}) e só depois o commit. O offset commitado é o low-water: o menor
+    offset ainda preso numa janela aberta. Os duplicados são neutralizados pela idempotência de cada etapa. Há um
+    só motor por consumer group. O \code{telegraf-edge} também é at-least-once (\code{required\_acks = -1}).}
+  {(i) transações Kafka (exactly-once); (ii) at-most-once (commit antes de processar); (iii) commitar o offset lido.}
+  {O duplicado nasce num crash entre o flush e o commit: as saídas já estão no Kafka, mas os offsets não, e a
+    entrada é relida. Neutralizam-no: o merge pelo máximo da leaderboard, com notas e controlo relidos desde o
+    início (D5); o registo de janelas fechadas, restaurado do tópico compactado, em que a máscara transforma uma
+    leitura já contada em \code{dup} e não em contagem dupla; e as chaves determinísticas (\code{atleta|ws},
+    \code{atleta|ts}) com valores exatos (D12), que fazem a cópia sobrescrever-se na compaction e no InfluxDB (D9)
+    \cite{helland2012idempotence}. Com (iii), as leituras de uma janela aberta, que só existem em memória,
+    perder-se-iam num crash: commita-se o offset de que já não se precisa \cite{akidau2013millwheel}. (i) só
+    cobriria Kafka$\to$Kafka. O Telegraf e o InfluxDB são at-least-once, por isso a idempotência a jusante é
+    precisa de qualquer forma. (ii) perde dados. O \code{main.py} usa \code{assign()}, que não reparte as
+    partições: dois motores leriam tudo, publicariam a dobrar e sobrescreveriam os commits um do outro. Por isso o
+    serviço tem \code{container\_name} fixo (o Compose recusa \code{--scale}). No edge, uma métrica sem confirmação
+    é reenviada, e a cópia, com o mesmo measurement, tags e timestamp, sobrescreve-se.}
+  {\code{test\_crash\_and\_replay} (3 pontos de crash, dois ritmos de replay) e as variantes \code{crash-*} de
+    \code{check\_other\_seeds.py} em 7 seeds; \code{test\_restored\_window\_and\_low\_water\_commit}; edge:
+    \code{metrics\_written=20}, \code{write\_errors=0}. \todo{E1, E3}}
 
 \ddr{D7}{Tópicos compactados para estado derivado}
   {\todo{Gonçalo}}
