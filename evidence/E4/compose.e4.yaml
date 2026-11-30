@@ -1,0 +1,7 @@
+# E4 ONLY: overlay for the experiment, never used by the delivered platform.
+#   docker compose -f compose.yaml -f evidence/E4/compose.e4.yaml up -d
+# Adds one read-only config file to telegraf-ingest (see e4_internal.conf). Nothing else changes.
+services:
+  telegraf-ingest:
+    volumes:
+      - ./evidence/E4/e4_internal.conf:/etc/telegraf/telegraf.d/e4_internal.conf:ro
