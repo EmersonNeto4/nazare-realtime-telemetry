@@ -1,0 +1,51 @@
+# E2: quando aconteceu a queda severa do a05 (seed 12, 10 min), comparada com a paragem do InfluxDB
+# O simulador e deterministico: o mesmo (seed, minutos) da sempre a mesma heat. Gerada sem Kafka, a partir da raiz do repo:
+$ docker run --rm -v "$PWD/simulator:/sim:ro" -v "$PWD/out:/out" python:3.12-slim \
+    python /sim/simulator.py --mode jsonl --seed 12 --heat-minutes 10 --t0 0 --out /out/heat.jsonl
+wrote 9708 messages to /out/heat.jsonl (t0=0)   <- as mesmas 9708 mensagens da E2
+# Com --t0 0, ts e o tempo de evento desde o heat_start; deliver_ms e quando o simulador envia (antes do --speedup).
+
+Leituras de telemetria com hr_bpm > 185 (todas as da heat):
+  athlete  phase      ts (s de evento)  deliver (s)  hr_bpm
+  a05      wipeout               366.0        366.0   193.9
+  a05      wipeout               366.5        366.5   189.0
+  a05      wipeout               367.0        367.0   192.0
+  a05      wipeout               367.5        367.5   193.1
+  a05      wipeout               368.0        368.0   192.2
+  a05      wipeout               368.5        368.5   193.2
+  a05      wipeout               369.0        369.0   191.4
+  a05      wipeout               369.5        369.5   192.1
+  a05      wipeout               370.0        370.0   192.8
+  a05      wipeout               370.5        370.5   194.3
+  a05      wipeout               371.0        371.0   191.9
+  a05      wipeout               371.5        371.5   191.5
+  a05      wipeout               372.0        372.0   192.6
+  a05      wipeout               372.5        372.5   194.4
+  a05      wipeout               373.0        373.0   191.5
+  a05      wipeout               373.5        373.5   191.0
+  a05      wipeout               374.0        374.0   193.2
+  a05      wipeout               374.5        374.5   192.2
+  a05      wipeout               375.0        375.0   191.1
+  a05      wipeout               375.5        375.5   192.8
+  a05      wipeout               376.0        376.0   189.1
+  a05      wipeout               376.5        376.5   192.2
+  a05      wipeout               377.0        377.0   193.0
+  a05      wipeout               377.5        377.5   190.6
+  a05      recovery              378.0        378.0   191.6
+
+Resumo: 25 leituras, todas do a05; 24 seguidas na fase wipeout (ts 366.0 a 377.5 s) e 1 na fase recovery.
+
+Passagem para a hora real da E2 (E2_timeline.txt):
+  comando do simulador        23:33:56  (t = 0)
+  heat_start                  ~23:34:06 (o simulador espera 10 s, --start-delay-s)
+  envio de uma leitura        ~23:34:06 + deliver / 4   (--speedup 4)
+  queda do a05                ~23:34:06 + 366.0/4 a 378.0/4 s = ~23:35:37 a ~23:35:40
+  InfluxDB parado             23:35:00 (stop) a 23:35:56 (start), ou seja ~216 a ~440 s de evento
+
+A queda inteira (366.0 a 378.0 s de evento) cai dentro da paragem, com ~150 s de evento de folga antes (~37 s reais) e ~62 s depois (~15 s reais).
+Nenhuma leitura dela foi escrita antes do stop: o Telegraf escreveu-a toda depois do start, pela ordem e de uma vez.
+O contador do hr_critical (medicao:campo:nivel:<tags>, com phase) viu as 24 leituras wipeout seguidas:
+alertas na 10.a e na 20.a (2 x hr_critical a05, como em E2_telegraf.log); a leitura recovery conta noutro contador (1 < 10).
+Por isso os contadores em memoria nao foram postos a prova na E2: o reinicio do InfluxDB nao partiu nenhuma sequencia.
+Confirmacao em E2_telegraf.log: os dois alertas trazem "ultima 194.3" e "ultima 192.8", que sao a 10.a (ts 370.5 s)
+e a 20.a (ts 375.5 s) leituras da tabela acima.
