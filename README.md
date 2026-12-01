@@ -40,7 +40,7 @@ Os scripts `.sh` correm dentro de contentores Linux e têm de ter fins de linha 
 grep -c $'\r' scripts/setup/setup.sh
 ```
 
-Se der `True` (ou um número maior que 0), volte a obter o projeto a partir do zip ou do repositório, sem o abrir antes num editor que converta os fins de linha. Num clone com Git para Windows, `git config core.autocrlf false` antes de clonar evita a conversão.
+Se der `True` (ou um número maior que 0), volte a obter o projeto a partir do zip ou do repositório, sem o abrir antes num editor que converta os fins de linha. Num clone com Git não é preciso mudar nada: o `.gitattributes` do repositório força LF no checkout, seja qual for o `core.autocrlf`.
 
 ## Arrancar a partir de uma cópia limpa
 
@@ -57,7 +57,7 @@ docker run --rm -v "$PWD:/work" -w /work python:3.12-slim python scripts/make_to
 
 Resultado esperado: `Wrote secrets/admin-token.json and token.env`, seguido do token de administração (`apiv3_…`). Esse token dá acesso total ao InfluxDB: **não o cole em commits, issues ou chats**. Os dois ficheiros estão no `.gitignore` e nunca vão para o repositório nem para o zip.
 
-Se responder `already exists`, há um token de uma execução anterior: serve se os volumes dessa execução ainda existirem; se fez `docker compose down -v`, gere outro com `--force` (o mesmo comando, com `--force` no fim).
+Se responder `already exists`, há um token de uma execução anterior, e **serve**: o servidor adota o ficheiro no primeiro arranque com volumes vazios (por exemplo depois de `docker compose down -v`) e continua a usá-lo enquanto os volumes existirem. Use `--force` só junto com `docker compose down -v` (secção 7).
 
 ### 2. Arranque
 
@@ -132,7 +132,9 @@ docker compose down          # para tudo; os dados (volumes) ficam
 docker compose down -v       # para tudo e APAGA os dados: Kafka, InfluxDB, Grafana, alertas
 ```
 
-Depois de `down -v` é preciso um token novo, porque o servidor novo ainda não o conhece:
+Depois de `down -v` o token que já existe continua a servir: o servidor novo lê `secrets/admin-token.json` no primeiro arranque e adota-o. Basta `docker compose up -d --build` (secção 2).
+
+Para trocar de token, gere-o com `--force` **sempre depois de** `down -v`:
 
 ```powershell
 # Windows PowerShell
@@ -143,7 +145,7 @@ docker run --rm -v "${PWD}:/work" -w /work python:3.12-slim python scripts/make_
 docker run --rm -v "$PWD:/work" -w /work python:3.12-slim python scripts/make_token.py --force
 ```
 
-e de novo `docker compose up -d --build` (secção 2).
+e de novo `docker compose up -d --build`. **Nunca** use `--force` com os volumes ainda a existir: o servidor fica com o token antigo e o `token.env` com o novo, e o `influxdb3-init` falha com `401 Unauthorized` (ver Problemas comuns).
 
 ## Problemas comuns
 
@@ -153,7 +155,7 @@ e de novo `docker compose up -d --build` (secção 2).
 | O token responde `already exists` | Há um token de uma execução anterior | Ver a secção 1: `--force` só junto com `docker compose down -v` |
 | `alarms-init` sai com erro ou `FAILED` no log | Sem internet: não conseguiu descarregar os plugins do GitHub ou os pacotes do PyPI | Ligue-se à internet e corra `docker compose up -d` de novo (o job é idempotente). O resto da plataforma funciona sem alarmes |
 | Um job falha com `$'\r': command not found` ou `bad interpreter` | Um `.sh` com fins de linha CRLF (Windows) | Ver "Windows: line endings" |
-| O Explorer ou o Grafana dão erro de autorização | `token.env` de uma execução anterior, depois de um `down -v` | `down -v`, token com `--force`, `up -d --build` |
+| `influxdb3-init` sai com `401 Unauthorized`; o Explorer ou o Grafana dão erro de autorização | Token gerado com `--force` sem `down -v`: o servidor continua com o token que adotou no primeiro arranque e o `token.env` tem outro | `docker compose down -v` e `docker compose up -d --build`: o servidor novo adota o token atual |
 | Um painel do dashboard diz "No data" | O intervalo de tempo não apanha a bateria | Alargar o intervalo (por exemplo "Last 3 hours") |
 | O `verify` falha logo a seguir à bateria | As últimas janelas ainda não fecharam ou não foram escritas | Esperar 1 a 2 minutos e repetir |
 | O `verify` falha numa segunda bateria | Há duas baterias na plataforma | Recomeçar do zero (secção 7) |
@@ -173,7 +175,18 @@ DECISIONS.md               registo das decisões de desenho, com o porquê de ca
 simulator/, scripts/verify/, scripts/probe/, scripts/make_token.py, webhook/   fornecidos pela equipa docente
 ```
 
-O motor também tem testes que correm sem Docker (precisam de Python 3.11 ou mais recente):
+O motor também tem testes. Sem Python no anfitrião, num contentor (o comando do enunciado):
+
+```powershell
+# Windows PowerShell
+docker run --rm -v "${PWD}:/work" -w /work/scoring_engine python:3.11-slim python -m unittest discover -s tests -v
+```
+```bash
+# macOS / Linux
+docker run --rm -v "$PWD:/work" -w /work/scoring_engine python:3.11-slim python -m unittest discover -s tests -v
+```
+
+Ou com Python 3.11 ou mais recente instalado:
 
 ```
 cd scoring_engine
@@ -187,9 +200,9 @@ python tests/check_other_seeds.py
 
 Cada experiência tem um ficheiro em `evidence/` com a hipótese (escrita antes de correr), os comandos, as observações e a conclusão. Cada uma precisa de uma plataforma limpa (secção 7).
 
-- **E2** (InfluxDB parado 60 s), em [`evidence/E2_stop_influx.md`](evidence/E2_stop_influx.md): durante uma bateria, `docker compose stop influxdb3-core`, 60 s depois `docker compose start influxdb3-core`, e no fim o `verify`.
-- **E4** (o `max_undelivered_messages` visto por dentro do Telegraf), em [`evidence/E4_max_undelivered.md`](evidence/E4_max_undelivered.md): a mesma perturbação, com uma configuração **só da experiência** que faz o `telegraf-ingest` registar o seu buffer. Use `-f` com os dois ficheiros em **todos** os comandos `docker compose` dessa corrida:
+- **E2** (InfluxDB parado 60 s), em [`evidence/E2_stop_influx.md`](evidence/E2_stop_influx.md): durante uma bateria, `docker compose stop influxdb3-core`, 60 s depois `docker compose start influxdb3-core`, e no fim o `verify`. O script que fez a linha temporal está em `evidence/E2/e2_run.sh`.
+- **E2b** (continuação da E2: o `max_undelivered_messages` visto por dentro do Telegraf), em [`evidence/E2b_max_undelivered.md`](evidence/E2b_max_undelivered.md): a mesma perturbação, com uma configuração **só da experiência** que faz o `telegraf-ingest` registar o seu buffer. Use `-f` com os dois ficheiros em **todos** os comandos `docker compose` dessa corrida:
 
   ```
-  docker compose -f compose.yaml -f evidence/E4/compose.e4.yaml up -d --build
+  docker compose -f compose.yaml -f evidence/E2b/compose.e2b.yaml up -d --build
   ```

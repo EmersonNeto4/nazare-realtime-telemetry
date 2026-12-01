@@ -234,7 +234,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   7. onde ver;
   8. parar e recomeçar.
 
-  Inclui também a regra dos line endings com um comando de verificação, uma tabela de problemas comuns, o mapa do repositório e como repetir a E2 e a E4.
+  Inclui também a regra dos line endings com um comando de verificação, uma tabela de problemas comuns, o mapa do repositório e como repetir a E2 e a E4 (hoje E2b, decisão #16).
 - **Escolhas:**
   - **Windows só com PowerShell:** o `cmd.exe` não expande `${PWD}` e daria outra sintaxe para cada comando. Uma só shell por sistema evita erros de aspas.
   - **Não é preciso Python no anfitrião:** o token, o simulador, o probe e o `verify` correm em contentores. Só os testes do motor (opcionais) precisam de Python.
@@ -254,3 +254,11 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
     - `down -v` sem contentores nem volumes a sobrar;
   - as 6 imagens fixas existem em `amd64` e `arm64` (`docker buildx imagetools inspect`);
   - Windows e Linux: lidos "como um estranho" (V8.2), comando a comando; não foram executados por falta de máquina.
+- **Atualização (2026-12-01, revisão do #38):**
+  - **Token depois de `down -v`.** O README dizia que era preciso gerar um token novo; o Emerson notou que não, e o guia (V3.1) diz o mesmo. Teste:
+    - (A) `down -v` → `up -d --build` **sem** gerar token: os 3 jobs `exit 0`, os ficheiros do token ficam iguais (mesmo hash) e uma query com o `token.env` dá HTTP 200. O servidor novo adota o `secrets/admin-token.json` no primeiro arranque.
+    - (B) `make_token.py --force` **sem** `down -v` → `up -d`: o `influxdb3-init` sai com `Exited (1)` e `401 Unauthorized`, o `alarms-init` e o `telegraf-ingest` ficam em `Created`, o `up` devolve 1 e a query dá 401. Esta é a armadilha real.
+    - O README (nota do passo 1, secção 7 e tabela de problemas) e a linha do `CLAUDE.md` passam a dizer isto.
+  - **`core.autocrlf`:** tirada a frase do `git config core.autocrlf false` (sem `--global` dá erro fora de um repositório, e o `.gitattributes` com `eol=lf` já força LF no checkout).
+  - **Testes do motor sem Python local:** acrescentado o comando do enunciado com `python:3.11-slim`.
+  - **E4 → E2b:** a secção "Repetir as experiências" segue o novo nome (decisão #16) e aponta para o script da E2.
