@@ -1,0 +1,67 @@
+20:44:00  # Checkpoint D (issue #11): clean-start proof, Parte D.3 / guide V3, V4, V6
+20:44:00  # clean copy: git archive of test/clean-start at fb1dd19 (as the delivery zip); macOS arm64, Docker version 29.4.0, build 9d7ad9f
+20:44:00  $ ls token.env secrets/admin-token.json   -> 2 of 2 missing (no token in the copy)
+20:44:00  $ docker compose down -v   (nothing of an earlier run)
+20:44:00  $ docker run --rm -v "$PWD:/work" -w /work python:3.12-slim python scripts/make_token.py
+Wrote secrets/admin-token.json and token.env
+20:44:00  $ docker compose up -d --build
+20:44:22  (exit 0)
+20:44:22  $ docker compose ps -a   (first up)
+SERVICE              STATUS
+alarms-init          Exited (0) 7 seconds ago
+influxdb3-explorer   Up 15 seconds
+grafana              Up 15 seconds
+influxdb3-core       Up 21 seconds (healthy)
+influxdb3-init       Exited (0) 15 seconds ago
+kafka                Up 21 seconds (healthy)
+kafka-init           Exited (0) Less than a second ago
+scoring-engine       Up Less than a second
+telegraf-edge        Up Less than a second
+telegraf-ingest      Up Less than a second
+webhook              Up 21 seconds
+20:44:23  jobs: kafka-init=0 influxdb3-init=0 alarms-init=0 
+20:44:23  $ docker compose up -d   (second up: the set-up jobs run again)
+20:44:32  (exit 0)
+20:44:32  $ docker compose ps -a   (second up)
+SERVICE              STATUS
+alarms-init          Exited (0) 7 seconds ago
+influxdb3-explorer   Up 25 seconds
+grafana              Up 25 seconds
+influxdb3-core       Up 30 seconds (healthy)
+influxdb3-init       Exited (0) 8 seconds ago
+kafka                Up 30 seconds (healthy)
+kafka-init           Exited (0) Less than a second ago
+scoring-engine       Up 9 seconds
+telegraf-edge        Up 9 seconds
+telegraf-ingest      Up 9 seconds
+webhook              Up 30 seconds
+20:44:32  jobs: kafka-init=0 influxdb3-init=0 alarms-init=0 
+20:44:33  V4 written: 8 topics, Grafana: 200 on the dashboard without login
+20:44:33  $ docker compose --profile tools run --rm probe
+20:44:35  probe: 7 lines as_designed true, 0 false
+20:44:35  PAUSE: screenshot of the empty dashboard
+20:46:27  (screenshot of the empty dashboard taken: V4_dashboard_empty.png; nothing else was done by hand)
+20:46:27  $ docker compose --profile run run --rm simulator --seed 11 --heat-minutes 10 --speedup 4
+heat H1: seed=11 t0=1796158020000 duration=10.0 min speedup=4.0
+will send 9713 messages; unique telemetry readings = 9510 (+33 duplicates)
+done: 9713 messages sent
+20:49:42  waiting 90 s for the last windows and writes
+20:51:12  $ docker compose --profile tools run --rm verify --seed 11 --heat-minutes 10
+[PASS] K1  8 rows on the leaderboard topic, expected 8
+[PASS] K2  159 counted windows, 0 differ from the reference
+[PASS] K3  43 late readings, reference 43, symmetric difference 0
+[PASS] K4  counted 9467 + late 43 = 9510, sent 9510
+[PASS] I1  9510 rows, expected 9510
+[PASS] I2  window sum 9467 + late 43 = 9510, sent 9510
+[PASS] I3  latest leaderboard row per athlete
+[PASS] A1  alert for ['a04']
+[PASS] A2  alert for ['a07']
+[PASS] A3  sea-state alert
+[PASS] G1  dashboard found: True, 4 panels, 4 with a query
+20:51:13  exit code: 0
+20:51:13  webhook: 7 lines with a message (V6_webhook.txt)
+20:51:14  platform metrics: 11 tables in iox (V6_platform_metrics.txt)
+20:51:15  images and versions: D_images.txt
+20:51:15  PAUSE: screenshot of the dashboard with data
+20:56:38  (screenshot of the dashboard with data taken without reloading: V6_dashboard_clean_start.png; athlete a07 chosen in the list)
+20:56:38  $ docker compose down -v

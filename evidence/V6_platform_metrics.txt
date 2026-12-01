@@ -1,0 +1,22 @@
+# V6.3 - platform metrics: telegraf-edge -> Kafka -> telegraf-ingest -> InfluxDB
+$ docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic nazare.platform.metrics --from-beginning --timeout-ms 10000 --max-messages 3
+internal_serializer,host=telegraf-edge,type=influx,version=1.40.4 bytes_serialized=0i,serialization_time_ns=0i,errors=0i,metrics_serialized=0i 1796157870000000000
+
+internal_write,host=telegraf-edge,output=kafka,version=1.40.4 errors=0i,metrics_written=0i,metrics_rejected=0i,metrics_filtered=0i,write_time_ns=0i,startup_errors=0i,metrics_added=0i,metrics_dropped=0i,write_errors=0i,buffer_size=0i,buffer_limit=10000i 1796157870000000000
+
+internal_gather,host=telegraf-edge,input=internal,version=1.40.4 gather_time_ns=0i,gather_timeouts=0i,gather_errors=0i,startup_errors=0i,errors=0i,metrics_gathered=0i 1796157870000000000
+
+
+$ docker compose exec -T influxdb3-core influxdb3 query --database nazare "SHOW TABLES"   (schema iox only)
+| table_catalog | table_schema       | table_name                          | table_type |
+| public        | iox                | athlete_telemetry                   | BASE TABLE |
+| public        | iox                | athlete_window                      | BASE TABLE |
+| public        | iox                | buoy_conditions                     | BASE TABLE |
+| public        | iox                | internal_agent                      | BASE TABLE |
+| public        | iox                | internal_gather                     | BASE TABLE |
+| public        | iox                | internal_memstats                   | BASE TABLE |
+| public        | iox                | internal_serializer                 | BASE TABLE |
+| public        | iox                | internal_write                      | BASE TABLE |
+| public        | iox                | late_event                          | BASE TABLE |
+| public        | iox                | leaderboard                         | BASE TABLE |
+| public        | iox                | ride_score                          | BASE TABLE |

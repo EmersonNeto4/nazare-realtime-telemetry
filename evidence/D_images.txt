@@ -1,0 +1,47 @@
+# Section 3.1 - what was actually used (clean start of Checkpoint D, 2026-12-01T20:51:14Z)
+
+$ docker compose images
+CONTAINER                  REPOSITORY                TAG                   PLATFORM            IMAGE ID            SIZE                CREATED
+nazare-alarms-init-1       influxdb                  3.12-core             linux/arm64/v8      9eb55d1873ea        146MB               About an hour ago
+nazare-explorer            influxdata/influxdb3-ui   1.11.0                linux/arm64         6e98060f6a75        47.4MB              About an hour ago
+nazare-grafana             grafana/grafana-oss       12.4.3                linux/arm64         2e986801428c        265MB               About an hour ago
+nazare-influxdb3           influxdb                  3.12-core             linux/arm64/v8      9eb55d1873ea        146MB               About an hour ago
+nazare-influxdb3-init-1    influxdb                  3.12-core             linux/arm64/v8      9eb55d1873ea        146MB               About an hour ago
+nazare-kafka               bitnamilegacy/kafka       4.0.0-debian-12-r10   linux/arm64         aa0b2aee8c56        237MB               About an hour ago
+nazare-kafka-init-1        bitnamilegacy/kafka       4.0.0-debian-12-r10   linux/arm64         aa0b2aee8c56        237MB               About an hour ago
+nazare-scoring-engine      nazare-scoring-engine     1.0                   linux/arm64         348cd5ef6f15        50.9MB              7 minutes ago
+nazare-telegraf-edge-1     telegraf                  1.40                  linux/arm64/v8      ed12bf60e0d6        172MB               About an hour ago
+nazare-telegraf-ingest-1   telegraf                  1.40                  linux/arm64/v8      ed12bf60e0d6        172MB               About an hour ago
+nazare-webhook             nazare-webhook            1.0                   linux/arm64         106fea8efb03        45.9MB              7 minutes ago
+
+$ docker image ls --digests   (pulled images of compose.yaml and the base image of our builds)
+REPOSITORY                TAG                   DIGEST                                                                    IMAGE ID
+telegraf                  1.40                  sha256:ed12bf60e0d634c48d403ed02ae8b67fb3f885cbd939c4d4ba7ea05c05a4741a   ed12bf60e0d6
+python                    3.11-slim             sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34   7032841967d0
+influxdb                  3.12-core             sha256:9eb55d1873ea629e497179cc465d1d345a78f4bce5c5bc318d3d3ac0b8647022   9eb55d1873ea
+influxdata/influxdb3-ui   1.11.0                sha256:6e98060f6a758524fdf18522c78732aed9d73836b2f1d2ffa3d7d03ee5edc503   6e98060f6a75
+grafana/grafana-oss       12.4.3                sha256:2e986801428cd689c2358605289c90ab37d2b39e24808874971f54c99bcdc412   2e986801428c
+bitnamilegacy/kafka       4.0.0-debian-12-r10   sha256:aa0b2aee8c5610dd1d18d48b4f1df0dbe3267b5d4c338d36c9af9cbf0529c0b0   aa0b2aee8c56
+
+# Python packages installed by alarms-init (influxdb3 install package), in the Processing Engine venv
+$ docker compose exec -T influxdb3-core /plugins/.venv/bin/pip freeze | grep -i -E 'influxdata|requests|httpx|twilio'
+httpx==0.29.0
+influxdata-plugin-utils==0.5.0
+requests==2.34.2
+twilio==9.13.0
+
+# Plugins: the gh: paths are fetched from GitHub (influxdata/influxdb3_plugins, default branch) and not stored in
+# the container (/plugins only holds the venv). What that branch held at the time of this run:
+$ docker compose exec -T influxdb3-core influxdb3 query --database nazare "SELECT trigger_name, plugin_filename FROM system.processing_engine_triggers"
++--------------+---------------------------------------------------------------------------+
+| trigger_name | plugin_filename                                                           |
++--------------+---------------------------------------------------------------------------+
+| notifier     | gh:influxdata/notifier/notifier_plugin.py                                 |
+| hr_critical  | gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py |
+| signal_lost  | gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py |
+| hs_advisory  | gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py |
++--------------+---------------------------------------------------------------------------+
+$ gh api repos/influxdata/influxdb3_plugins/commits/main   (at 2026-12-01T20:46:43Z)
+default branch main: commit c95d8c9f3d704ee1d9038de70f281a632cc2053e (2026-12-01T18:50:24Z)
+influxdata/notifier/notifier_plugin.py  sha256 e14a4de4e261424bd0202579037c77d5893756b9cfc695951ff15793916d98e4  last commit a6ef1282a1ee 2026-08-03T16:13:13Z
+influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py  sha256 cc299e9862f5fcb36e31d3853f50bb936bbd0ac1a6bc7352d586aa0a3752e635  last commit 7cb5c2f143d2 2026-08-05T19:24:28Z

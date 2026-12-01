@@ -1,0 +1,16 @@
+# V6.1 - alerts received by the webhook (clean start, seed 11), with the arrival time
+$ docker compose logs --timestamps --no-log-prefix webhook | grep '"message"'
+2026-12-01T20:48:07Z "message": "[ERROR] signal_lost: menos de 20 leituras numa janela de 30 s (count 0) em athlete_window:count:ERROR:athlete_id=a04:heat_id=H1"
+2026-12-01T20:48:17Z "message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 192.4) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a07:heat_id=H1:phase=wipeout"
+2026-12-01T20:48:19Z "message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 191.8) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a07:heat_id=H1:phase=wipeout"
+2026-12-01T20:48:23Z "message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.04 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"
+2026-12-01T20:48:27Z "message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.15 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"
+
+# one complete payload, as the webhook logged it:
+
+[2026-12-01T20:48:17+00:00] ALERT on /alert
+{
+  "message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 192.4) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a07:heat_id=H1:phase=wipeout"
+}
+
+[2026-12-01T20:48:19+00:00] ALERT on /alert

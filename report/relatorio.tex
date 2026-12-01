@@ -345,8 +345,11 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     (\code{env\_file: token.env}); o \code{telegraf-edge} não o recebe. O dashboard é um ficheiro
     (\code{dashboard/nazare.json}, uid \code{nazare-heat}) que o Grafana carrega ao arrancar, com o data source
     referido pelo uid fixo \code{nazare-influxdb}; o SQL de cada painel está em \code{dashboard/queries.sql}.
-    \todo{jobs de set-up (\#8)}}
-  {\todo{criar BD/alarmes à mão; tags \code{latest}; token no repositório}; dashboard feito na interface do
+    Três jobs de set-up correm em cada \code{up}: \code{kafka-init} (tópicos), \code{influxdb3-init} (base de dados
+    e as três tabelas dos alarmes) e \code{alarms-init} (pacotes e os quatro triggers); cada passo aceita
+    ``already exists'' e por isso pode repetir-se.}
+  {criar a base de dados e os alarmes à mão (CLI ou Explorer); tags \code{latest}; token no repositório ou no
+    \code{compose.yaml}; dashboard feito na interface do
     Grafana; exportação com o data source substituído por uma variável; \code{restart: on-failure} ou \code{no} no motor.}
   {O \code{main.py} termina de propósito quando um envio falha (``the supervisor restarts us''): nada foi
     confirmado, e o Docker é esse supervisor; o replay depois do reinício é inofensivo (D6). \code{unless-stopped}
@@ -360,16 +363,27 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     porque com \code{--speedup} o simulador gera tempos de evento no futuro: uma bateria de $H$ minutos a $\times$4
     acaba com a última leitura $\frac{3}{4}H$ à frente do relógio (7,5\,min com $H=10$; 15\,min com $H=20$, que pede
     alargar o intervalo no seletor do Grafana).
-    \todo{Que riscos cobre cada escolha? O que se perderia se fosse feito à mão? Custo na defesa.
-    Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
+    Cada escolha cobre um risco: imagens fixas e registadas por digest impedem que um \code{pull} mude o
+    comportamento; o token fora do repositório, e só em quem o usa, limita a exposição; jobs idempotentes e o
+    dashboard em ficheiro fazem do arranque uma função do repositório \cite{merkel2014docker}. O que fosse feito à
+    mão (base de dados, triggers, dashboard) perdia-se com \code{down -v} e não se repetiria na defesa, que não dá
+    segunda oportunidade a um passo manual. Ficam dois riscos: os plugins \code{gh:} e os pacotes não estão fixos
+    (registámos as versões e o sha256), e o token chega aos serviços por variável de ambiente (aceitável num
+    laboratório; em produção, um gestor de segredos).}
   {Motor sem \code{engine.py} completo: \code{Restarting (1)}, \code{RestartCount} a subir (reinício automático após
     falha). \code{docker compose kill telegraf-ingest}: fica \code{exited (137)} sem reinício; depois de
     \code{start} retoma dos offsets confirmados (4710 linhas antes e depois, lag 0).
     Dashboard: V1.4 \code{nazare-heat 4 4}; aparece provisionado na pasta \code{Nazare} sem intervenção; as 6
     queries (4 painéis e a variável) devolvem dados pelo próprio Grafana (\code{/api/ds/query}); G1 do
     \code{verify} \code{[PASS]} (4 painéis, 4 com query); depois de \code{down -v}, token e \code{up}, o dashboard
-    e o data source existem sem cliques (\code{evidence/V6\_dashboard.png}, seed 2026).
-    \todo{clean-start proof completa (\#11); \code{docker compose images}}}
+    e o data source existem sem cliques (\code{evidence/V6\_dashboard.png}, seed 2026). Arranque limpo
+    (Checkpoint D) numa cópia como o zip, sem token: token, \code{up --build} e um segundo \code{up} com os três
+    jobs \code{exit 0} (o segundo com \code{exists}); 8 tópicos, 3 tabelas e 4 triggers antes de qualquer bateria;
+    dashboard sem login com os 4 painéis vazios (com aviso até à primeira escrita, porque as colunas ainda não
+    existem); seed 11: \code{verify} com K1--K4, I1--I3, A1--A3 e G1 \code{[PASS]}, 5 alertas e o dashboard com
+    dados sem intervenção. Imagens \code{arm64} com digests, pacotes (\code{influxdata-plugin-utils} 0.5.0,
+    \code{requests} 2.34.2, \code{httpx} 0.29.0, \code{twilio} 9.13.0) e plugins (commit e sha256) em
+    \code{evidence/D\_images.txt}.}
 
 % -------------------------------------------------------------------------------------
 \section{Experiências de resiliência}
@@ -430,6 +444,9 @@ Ficheiro em \code{evidence/} & O que prova \\
   & E2b: hipótese, buffer do ingest, lags, \code{verify} e configuração só da experiência (D10) \\
 \code{E4\_heat\_twice.md}, \code{E4\_snapshot.txt}, \code{E4\_webhook.txt}, \code{E4\_verify\_copy*.txt}, \code{E4/}
   & E4: hipótese, fotografias antes e depois da cópia 2, alertas, \code{verify}, script e modelo (D9, D11) \\
+\code{D\_clean\_start.txt}, \code{V4\_setup.txt}, \code{V4\_dashboard\_empty.png}, \code{V6\_webhook.txt},
+  \code{V6\_platform\_metrics.txt}, \code{V6\_dashboard\_clean\_start.png}, \code{D\_images.txt}
+  & arranque limpo, set-up como código, alarmes, dashboard, métricas da plataforma e versões (Checkpoint D, D13) \\
 \todo{completar} & \\
 \bottomrule
 \end{tabularx}

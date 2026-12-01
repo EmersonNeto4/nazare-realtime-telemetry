@@ -367,3 +367,22 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada:** o `verify` deu as mesmas linhas nas duas vezes (K1–K4, I1–I3, A1–A3 `[PASS]`, exit 0).
   - **H4 confirmada, com os valores exatos do modelo:** webhook 5 → 9. Os `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0" (6.ª e 16.ª leituras da queda), porque o contador continuou do 4 deixado pela cópia 1; os `hs_advisory` repetiram-se iguais; o `signal_lost` não repetiu.
 - **Consequência para o relatório:** D9 ganha a prova de que uma carga repetida não cria linhas (nem no leaderboard, porque o motor deduplica antes). D11 ganha a prova de que os alarmes não são idempotentes e de que os contadores ficam em memória entre escritas. Limitações: uma carga repetida duplica os alertas sobre dados em bruto; o comportamento dos contadores num reinício do InfluxDB continua por confirmar.
+
+### #20 — Checkpoint D: arranque limpo numa cópia como o zip, e versões registadas
+- **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 (e D11) · **PR/Issue:** #11
+- **Decisão:**
+  1. A prova corre numa **cópia limpa** feita com `git archive` (como o zip da entrega: sem `aulas/`, sem `token.env` nem `secrets/admin-token.json`), com um token novo nessa cópia. Na pasta de trabalho haveria token, volumes e imagens de corridas anteriores, que é o que o guia diz que faz uma defesa falhar.
+  2. A sequência é a da defesa (secção 8; guia V3, V4, V6): `down -v` → token → `up -d --build` → segundo `up` → verificações do V4 e probe, **antes** de qualquer bateria → simulador (seed 11, ×4) → 90 s → `verify` → webhook e métricas da plataforma. Nenhum passo à mão; as duas screenshots (dashboard vazio e com dados, sem recarregar a página) só olham.
+  3. O ramo junta o do dashboard (PR #35), porque a prova tem de incluir os quatro painéis.
+  4. **Versões (secção 3.1):** `docker compose images` e `docker image ls --digests`; os pacotes do `alarms-init` lidos do `pip freeze` do ambiente do Processing Engine (`/plugins/.venv`); os plugins `gh:` não ficam guardados no contentor, por isso registamos o commit do ramo `main` do `influxdata/influxdb3_plugins` à hora da corrida e o sha256 dos dois ficheiros.
+- **Alternativas:** provar na pasta de trabalho (com restos de corridas anteriores); usar a seed 2026 (a defesa usa outra); não registar os plugins (são descarregados em cada arranque e podem mudar).
+- **Porquê:** o Checkpoint D (Parte D.3) e o V3 pedem que um só comando, a partir do nada, ponha tudo de pé, e que os alarmes e o dashboard funcionem "without any other action". As versões registadas são a forma de saber o que mudou se um alarme deixar de funcionar.
+- **Evidência (2026-12-01, 20:44–20:56 UTC, `fb1dd19`):**
+  - `evidence/D_clean_start.txt`: sem token na cópia; dois `up` com os 3 jobs `exit 0` (o segundo com `exists` nos 4 triggers); probe 7/7; seed 11 (9713 mensagens); `verify` com K1–K4, I1–I3, A1–A3 e **G1 `[PASS]`** (4 painéis, 4 com query), exit 0;
+  - `evidence/V4_setup.txt`: 8 tópicos; as 3 tabelas dos alarmes (e já as `internal_*` do `telegraf-edge`); o log do `alarms-init` sem `FAILED`; Grafana `database: ok` e o dashboard `nazare-heat` sem login, na pasta `Nazare`, 4 painéis com query;
+  - `evidence/V4_dashboard_empty.png`: os 4 painéis com "No data" e um aviso: até à primeira escrita as colunas dos campos ainda não existem (as tabelas são criadas só com as tags) e `leaderboard` e `late_event` ainda não existem, por isso as queries falham. Desaparece com os primeiros dados;
+  - `evidence/V6_webhook.txt`: 5 alertas (`signal_lost` `a04`, 2 × `hr_critical` `a07`, 2 × `hs_advisory` `b01`) e um payload completo;
+  - `evidence/V6_platform_metrics.txt`: mensagens `internal_*` do `telegraf-edge` no tópico e as tabelas `internal_*` ao lado das 6 medições do contrato;
+  - `evidence/V6_dashboard_clean_start.png`: os 4 painéis com dados sem intervenção (atleta `a07`; a soma dos late events por atleta dá 43, o K3 do `verify`);
+  - `evidence/D_images.txt`: imagens `arm64` com digests; `influxdata-plugin-utils==0.5.0`, `requests==2.34.2`, `httpx==0.29.0`, `twilio==9.13.0`; `influxdb3_plugins` em `c95d8c9` (os dois plugins sem alterações desde agosto de 2026).
+- **Consequência:** D13 fica completo (escolha, alternativas, justificação com os riscos, evidência). O relatório passa as 8 páginas: o corte de D9–D11 (#18) é necessário antes da entrega.
