@@ -94,7 +94,12 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). **É provisório para o `scoring-engine` (revisão do #29):** o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`); da própria stream, `scoring-engine` também dava `name-not-resolved`. Prova provisória: um substituto com o alias `scoring-engine` na stream (`python -m http.server 9999`) resolve e aceita ligação a partir da stream, dá `name-not-resolved` a partir da field, e o probe marca-o `as_designed: true`. Depois da #3, com o motor `Up`, voltar a gerar o `A_probe.json` e guardar a resolução a partir da stream. O `V3_ps.txt` fica para a mesma altura.
+  O primeiro `evidence/A_probe.json` (na #7) era provisório para o `scoring-engine` (revisão do #29): o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`), por isso o `name-not-resolved` dele não distinguia "isolado" de "em baixo".
+
+  **Evidência definitiva (#33, 2026-11-30, depois do #32):** numa plataforma limpa (`down -v`, token novo, dois `up`), com os 8 serviços `running` e `RestartCount=0` em todos:
+  - `evidence/V3_ps.txt`: as duas saídas do `ps -a` (3 jobs `Exited (0)` nas duas vezes);
+  - `evidence/A_probe.json`: 7/7 `as_designed: true`, com o motor a correr;
+  - `evidence/A_dns.txt`: resolução por zona. Da field só o `kafka`; da stream o `scoring-engine`, o `kafka` e o `telegraf-ingest`; da storage o `telegraf-ingest`, o `influxdb3-core`, o `grafana` e o `webhook`.
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
@@ -161,7 +166,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **`max_undelivered_messages`:** limita o que um input tem lido mas ainda não escrito. Com o InfluxDB em baixo (E2), o input pára nesse limite e o Kafka guarda o resto. Os valores acompanham o volume de cada tópico (telemetria 2000 > janelas 1000 > late/platform 500 > ride/leaderboard 200). A soma (4900) fica muito abaixo do `metric_buffer_limit` (50000), por isso o buffer do agente nunca enche nem descarta métricas.
 - **Observações:**
   - **Revisões de `ride_score`:** têm as mesmas tags e o mesmo `ts`, por isso fica a última que **chega**, que não é necessariamente a de `rev` maior. Na seed 2026, `a06-R2` chegou com rev 2 e depois com rev 1, e o InfluxDB ficou com rev 1 (score 39 em vez de 27). Responde à pergunta da secção 10 do enunciado. Segue-se o contrato e documenta-se em D9; a classificação correta vem do merge do motor pelo `(rev, …)` (D5). (Não serve consultar `MAX(rev)`: a revisão sobrescrita já não existe no InfluxDB; revisão do #30.)
-  - **Leaderboard sem idempotência (revisão do #30):** com a hora de chegada, um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É inofensivo porque só conta a última linha por atleta e o tópico tem 1 partição: a ordem é preservada e a última linha escrita é sempre o estado final.
+  - **Leaderboard sem idempotência (revisão do #30):** com a hora de chegada, um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É inofensivo porque só conta a última linha por atleta e o tópico tem 1 partição: a ordem é preservada e a última linha escrita é sempre o estado final. **Mas não é instantâneo (revisão do #32, #33):** depois de um restart, o motor relê as notas e o controlo desde o início (`main.py`, linha 126) e volta a publicar a história toda do leaderboard (o `heat_start` com todos a 0 e depois nota a nota). Enquanto o replay dura, a última linha por atleta no InfluxDB, e o painel do Grafana, mostra uma classificação antiga. O estado final fica certo (K1, I3). Hipótese a confirmar na E1 (#13).
   - **Janelas vazias:** os stats `null` são ignorados pelo `json_v2` (sem erro); a linha fica só com `count=0`.
 - **Evidência (2026-11-28):**
   - `Loaded inputs: kafka_consumer (7x)`, 7 consumer groups `nazare-ingest-*`, nenhum `E!`; dois `up` seguidos: os três jobs `Exited (0)`;
@@ -221,6 +226,44 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
+
+### #15 — E2: InfluxDB parado 60 s (resultados e o que mudou na nossa leitura do lag)
+- **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10, D11 · **PR/Issue:** #15
+- **Decisão (método):**
+  - hipótese escrita e confirmada num commit **antes** de correr (`c680085`, 23:32:56 UTC);
+  - plataforma limpa, seed 12, 10 min, speedup 4, como no guia (V7.2);
+  - um script fez a linha temporal (`stop` aos +64 s, `start` aos +120 s) e registou o lag de todos os consumer groups a cada ~8 s. A evidência fica em `evidence/E2_*`; o script em `evidence/E2/e2_run.sh` (revisão do #36).
+- **Alternativas:** fazer a perturbação à mão num segundo terminal (horas imprecisas, sem amostras de lag); medir só no fim com o `verify` (não mostraria o que o Telegraf fez entretanto).
+- **Porquê:** o enunciado pede para dizer o que o Telegraf fez com as métricas e com os acks do Kafka durante a paragem. Isso só se vê com amostras durante a paragem, e não com o resultado final.
+- **Resultados:**
+  - **H1 confirmada:** 27 escritas falhadas (`no such host`), nenhuma métrica descartada. O offset confirmado dos 7 groups do ingest ficou parado e, depois do `start`, o atraso foi escrito em segundos. I1–I3 `[PASS]` com 9510 linhas.
+  - **H2 refutada:** previmos que o lag da telemetria parasse perto de 1800 por causa do `max_undelivered_messages = 2000`; subiu até 2954. O lag é *offset confirmado* vs fim do log, por isso conta também o que o Telegraf já leu e tem no buffer sem confirmar. O limite controla a memória do input, não o lag. Para o ver seria preciso a posição de leitura do consumidor ou as métricas internas do ingest.
+  - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria. As contas dão o intervalo (revisão do #36): a janela aberta mais antiga começa 20 a 50 s de evento antes da watermark, ou seja 5 a 12,5 s reais a ×4, e a ~62–64 msg/s ~310 a ~800 mensagens; observámos 331 a 750.
+  - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem: a queda do `a05` (366–378 s de evento) caiu inteira dentro da paragem (~216 a ~440 s de evento) e foi escrita de seguida depois do `start` (prova em `evidence/E2/a05_queda.txt`, revisão do #36).
+- **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
+
+### #16 — E2b (corrida como E4): o `max_undelivered_messages` visto por dentro do Telegraf
+- **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10 · **PR/Issue:** #16
+- **Decisão (escolha da experiência):** de entre as opções (A: medir o limite por dentro; B: publicar a bateria duas vezes; C: parar o Kafka), escolhemos a **A**:
+  - testa a explicação que demos à H2 refutada da E2;
+  - é da área P2 (D10);
+  - tem uma previsão numérica que podia falhar.
+
+  A B testa sobretudo o motor (área P1). A C podia partir o simulador, que não podemos alterar.
+- **Decisão (método):**
+  - a mesma perturbação da E2, com uma configuração **só da experiência** em `evidence/E4/`: um overlay do compose que monta um conf extra em `/etc/telegraf/telegraf.d/` do `telegraf-ingest`, com `inputs.internal` (`per_instance`) e `outputs.file` para o log;
+  - o `compose.yaml` e o `ingest.conf` entregues não mudam;
+  - a hipótese e a configuração foram confirmadas num commit antes de correr (`e9bb973`, 23:47:12 UTC).
+- **Alternativas de medição:**
+  - pôr o `inputs.internal` no `ingest.conf` entregue (mudaria a plataforma por causa de uma experiência);
+  - ler a posição do consumidor no Kafka (o `kafka-consumer-groups.sh` só mostra o offset confirmado).
+- **Resultados:**
+  - **H1 confirmada:** o `metrics_gathered` da telemetria parou em 4805 durante 20 s (cerca de 2000 lidas por confirmar). O buffer chegou a 2153 aos 35 s e subiu devagar até 2255, com os inputs pequenos e as métricas internas, um pouco acima do previsto (2050–2200).
+  - **H2 confirmada:** lag 3077 com o buffer em cerca de 2200; cerca de 900 mensagens ficaram no Kafka.
+  - **H3 confirmada:** o buffer esvaziou em menos de 10 s; 0 descartadas; I1–I3 `[PASS]`. O input leu 9538 mensagens de telemetria, igual às enviadas (9510 + 28 duplicados), sem releituras.
+- **Consequência:** a explicação da E2 fica provada. D10 passa a dizer que o limite protege a memória do Telegraf e que o excesso fica no Kafka: uma paragem longa custa lag, não perdas.
+- **Nota de Git:** o ramo `exp/e4-max-undelivered` recebeu `exp/e2-stop-influx` por merge (e não por rebase, que reescreveria a data do commit da hipótese), porque a E4 edita as mesmas linhas de D10, da tabela das experiências e do índice que a E2.
+- **Atualização (2026-12-01, revisão do #37): passa a E2b.** O Emerson notou que esta experiência repete a perturbação da E2 (InfluxDB parado 60 s) com mais instrumentação, e que o enunciado pede uma quarta experiência *diferente*. Fica como continuação da E2: os ficheiros passam de `evidence/E4_*` e `evidence/E4/` para `evidence/E2b_*` e `evidence/E2b/` (`git mv`, o histórico mantém-se; os cabeçalhos das saídas gravadas ficam com o nome antigo). A E4 passa a ser **o InfluxDB parado a meio da queda severa**, que testa os contadores em memória do plugin (D11, por confirmar na E2), numa tarefa própria com a hipótese escrita primeiro. A H2 fica com a conta alinhada no tempo: às 23:50:00, lag ≈ 3077 − 3 s × 62 ≈ 2890 e telemetria no buffer ≈ 2000, logo ~890 no Kafka.
 
 ### #18 — Checkpoint C: três seeds, uma plataforma limpa por seed
 - **Data:** 2026-12-01 · **Quem:** Gonçalo (issue conjunta) · **DDR:** — · **PR/Issue:** #9
