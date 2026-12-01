@@ -205,10 +205,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     (\code{name-not-resolved}). Um contentor na \code{field} não abre ligações para fora (\code{1.1.1.1:443}),
     em \code{stream} e \code{storage} sim. Com a \code{field} interna, as portas 9094, 8181, 8888 e 3000 continuam
     acessíveis do anfitrião e o simulador publica a heat completa. Dois \code{up} seguidos: os três jobs
-    \code{exited (0)}. Relatório do probe numa plataforma limpa: \code{evidence/A\_probe.json}. O DNS do Docker
-    só resolve contentores a correr: com o motor em \code{Restarting}, o seu \code{name-not-resolved} não prova o
-    isolamento; um substituto com o alias \code{scoring-engine} na \code{stream} resolve a partir da \code{stream}
-    e não a partir da \code{field}. \todo{novo \code{A\_probe.json} e \code{V3\_ps.txt} com o motor a correr (\#3)}}
+    \code{exited (0)} (\code{evidence/V3\_ps.txt}). O DNS do Docker só resolve contentores a correr, por isso a
+    prova foi feita com os 8 serviços \code{running}: o probe (\code{evidence/A\_probe.json}) e a resolução por
+    zona (\code{evidence/A\_dns.txt}), em que o \code{scoring-engine} resolve a partir da \code{stream} e não a
+    partir da \code{field}.}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
   {Um ponto é identificado por measurement + conjunto de tags + timestamp; escrever o mesmo ponto duas vezes
@@ -226,7 +226,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     classificação (I3); com (ii) não haveria timestamp a usar. O leaderboard é por isso a única measurement
     \emph{sem} idempotência: um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É
     inofensivo porque só conta a última linha por atleta e o tópico tem uma partição: a ordem é preservada e a
-    última linha escrita é sempre o estado final. A desvantagem desta identidade aparece em
+    última linha escrita é sempre o estado final. Não é instantâneo: depois de um restart, o motor relê as notas
+    desde o início e volta a publicar a história do leaderboard, e durante esse replay a última linha por atleta
+    mostra uma classificação antiga \todo{confirmar e medir na E1}. A desvantagem desta identidade aparece em
     \code{ride\_score}: as revisões de uma onda têm as mesmas tags e o mesmo \code{ts}, por isso fica a última que
     \emph{chega}, não a de \code{rev} maior, e as revisões podem ultrapassar-se no caminho. (iii) guardaria todas
     as revisões, mas mudaria o contrato; a classificação correta vem do merge do motor (D5). As tags são indexadas
