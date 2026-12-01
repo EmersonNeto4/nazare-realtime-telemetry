@@ -221,3 +221,36 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
+
+### #17 — README: arranque a partir de uma cópia limpa nos três sistemas
+- **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 · **PR/Issue:** #17
+- **Decisão:** o `README.md` (em português) dá, para cada passo, o **comando e o resultado esperado**, com blocos separados para PowerShell e macOS/Linux só onde a sintaxe difere (`${PWD}` / `$PWD`, `Get-Content` / `cat`). Os passos são:
+  1. token;
+  2. `up --build` e `ps -a`;
+  3. segundo `up`;
+  4. probe;
+  5. bateria;
+  6. `verify`;
+  7. onde ver;
+  8. parar e recomeçar.
+
+  Inclui também a regra dos line endings com um comando de verificação, uma tabela de problemas comuns, o mapa do repositório e como repetir a E2 e a E4.
+- **Escolhas:**
+  - **Windows só com PowerShell:** o `cmd.exe` não expande `${PWD}` e daria outra sintaxe para cada comando. Uma só shell por sistema evita erros de aspas.
+  - **Não é preciso Python no anfitrião:** o token, o simulador, o probe e o `verify` correm em contentores. Só os testes do motor (opcionais) precisam de Python.
+  - **Linux:** o token é criado por um contentor que corre como root, por isso `token.env` e `secrets/` ficam com dono root. Substitui-se com o próprio comando `--force` e não à mão.
+  - **Os requisitos que vinham no rascunho** (~8 GB de memória, as portas, internet para o `alarms-init`) mantêm-se; não foram inventados requisitos.
+- **Alternativas:** README em inglês; scripts `start.sh` / `start.ps1` que escondem os comandos; instruções só para um sistema.
+- **Porquê:** o README é um entregável (secção 7) e a avaliação da Parte A inclui que as instruções funcionem em mais de uma plataforma (guia V8.2). Mostrar o comando exato e o resultado esperado é o que permite a um estranho saber se correu bem. Scripts extra seriam mais um sítio onde algo pode falhar na defesa (por exemplo, os `.ps1` com CRLF).
+- **Evidência (2026-12-01):**
+  - cópia limpa feita como o zip da entrega (`git archive HEAD`, mais o README novo): sem `aulas/`, sem `token.env` nem `secrets/admin-token.json`, sem `apiv3_`, `.sh` em LF;
+  - o README seguido **à letra** nessa cópia, no macOS:
+    - token `Wrote …`;
+    - dois `up` com os 3 jobs `Exited (0)` e os 8 serviços `Up`;
+    - probe 7/7;
+    - seed 11: 9713 mensagens, e depois de 90 s o `verify` com K1–K4, I1–I3 e A1–A3 `[PASS]` (G1 em aviso só porque o dashboard ainda está no PR #35);
+    - Grafana e Explorer a responder (200);
+    - 5 alertas no webhook;
+    - `down -v` sem contentores nem volumes a sobrar;
+  - as 6 imagens fixas existem em `amd64` e `arm64` (`docker buildx imagetools inspect`);
+  - Windows e Linux: lidos "como um estranho" (V8.2), comando a comando; não foram executados por falta de máquina.
