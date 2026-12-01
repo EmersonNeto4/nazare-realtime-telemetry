@@ -241,7 +241,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **uid fixo do data source:** com uma variável `${DS_...}`, o Grafana pede um data source ao importar e o provisionamento não funciona sem cliques.
   - **Leaderboard sem filtro de tempo:** é o estado atual (D9); não pode desaparecer por o intervalo estar mal escolhido.
   - **Variável lida dos dados:** nada depende da seed (a defesa usa uma seed desconhecida).
-  - **`now+10m`:** o simulador põe `t0 = agora`, mas com `--speedup 4` envia 10 min de evento em 2,5 min. Medido na seed 2026: às 23:00:57 a boia já tinha dados até às 23:09:40. Com "últimos 15 min" metade da bateria ficava fora do gráfico (o problema que o guia descreve no V6.2). Com `--speedup 1` (tempo real) a margem não faz mal.
+  - **`now+10m`:** o simulador põe `t0 = agora`, mas com `--speedup 4` envia 10 min de evento em 2,5 min. Em geral (revisão do #35): uma bateria de H minutos a ×4 dura H/4 min reais, por isso a última leitura fica **¾ × H** à frente do relógio: 7,5 min com H = 10 (cabe em `now+10m`), 15 min com H = 20 (não cabe; alarga-se o intervalo no seletor do Grafana, por exemplo "now+20m"). Mantemos `now+10m` porque o guia e a defesa usam 10 min, e um intervalo maior encolhe o gráfico. Medido na seed 2026: às 23:00:57 a boia já tinha dados até às 23:09:40. Com "últimos 15 min" metade da bateria ficava fora do gráfico (o problema que o guia descreve no V6.2). Com `--speedup 1` (tempo real) a margem não faz mal.
   - **Late com zeros:** um atleta sem barra lê-se como "sem dados" e não como "sem atrasos".
   - **Linhas de 185 bpm e 8 m:** mostram os limites dos alarmes `hr_critical` e `hs_advisory` (D11) no mesmo gráfico.
 - **Evidência (2026-11-30):**
@@ -251,3 +251,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - `verify --seed 2026`: K1–K4, I1–I3, A1–A3 e **G1 `[PASS]`** (4 painéis, 4 com query);
   - arranque limpo (`down -v`, token, dois `up`): o dashboard aparece na pasta `Nazare` e o data source `nazare-influxdb` (SQL) existe, sem cliques;
   - no browser, a lista "Atleta" mostra `a01`–`a08` (a variável SQL funciona) e os 4 painéis têm dados: `evidence/V6_dashboard.png` (seed 2026, atleta `a01`, com a FC acima dos 185 bpm na queda e a boia acima dos 8 m).
+- **Atualização (2026-12-01, revisão do #35):**
+  - **A variável com o dashboard aberto antes da bateria.** Plataforma limpa (`down -v`, `up -d --build`), dashboard aberto com a lista "Atleta" vazia e os painéis em "No data"; bateria seed 11, 10 min, ×4, **sem recarregar a página**. A lista encheu-se sozinha com `a01`–`a08` e os 4 painéis encheram-se. No Grafana 12, cada refresh de 5 s com um intervalo relativo conta como mudança de intervalo, e a variável com `refresh: 2` volta a ser consultada. Não é preciso `refresh: 1`.
+  - **Late events só aparecem ~30 s depois do início:** a tabela `late_event` só existe depois da primeira escrita (o `setup.sh` cria apenas as três tabelas dos alarmes), e o primeiro late só é possível depois de fechar a primeira janela (50 s de evento, ~12,5 s reais a ×4). Até lá a query falha e o painel fica vazio. Todas as seeds têm leituras atrasadas por desenho, por isso não mudámos nada.
+  - **Intervalo:** a fórmula ¾ × H está no ponto `now+10m` acima e no D13.

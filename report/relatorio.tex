@@ -338,7 +338,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     num PR e não se reproduz num arranque limpo. O ficheiro no repositório é a fonte da verdade e aparece igual em
     cada arranque, sem cliques. O uid fixo do data source evita que o Grafana peça um data source ao importar, e o
     uid fixo do dashboard é o que o \code{verify} (G1) procura. O intervalo por omissão vai até \code{now+10m},
-    porque com \code{--speedup} o simulador gera horas de evento no futuro.
+    porque com \code{--speedup} o simulador gera tempos de evento no futuro: uma bateria de $H$ minutos a $\times$4
+    acaba com a última leitura $\frac{3}{4}H$ à frente do relógio (7,5\,min com $H=10$; 15\,min com $H=20$, que pede
+    alargar o intervalo no seletor do Grafana).
     \todo{Que riscos cobre cada escolha? O que se perderia se fosse feito à mão? Custo na defesa.
     Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
   {Motor sem \code{engine.py} completo: \code{Restarting (1)}, \code{RestartCount} a subir (reinício automático após
