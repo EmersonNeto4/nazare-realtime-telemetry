@@ -3,11 +3,19 @@
 # Why: Docker's DNS only answers for running containers. A probe run while scoring-engine was Restarting
 # (PR #29) could not tell 'isolated' from 'down'. Here scoring-engine is running, so name-not-resolved from
 # the field zone means the zones isolate it.
+#
+# To repeat it (bash or zsh, from the root of the repository, with the platform up), define R first:
+#   R='import socket,sys
+#   for n in sys.argv[1:]:
+#       try: print(f"  {n:20} -> resolves ({socket.gethostbyname(n)})")
+#       except OSError: print(f"  {n:20} -> name-not-resolved")'
+# and then run each command below. Only the way the command is written changed (2026-12-01, review of #34);
+# the results are the ones recorded on 2026-11-30.
 
 $ docker inspect -f '{{.Name}} {{.State.Status}} RestartCount={{.RestartCount}}' nazare-scoring-engine
 nazare-scoring-engine running RestartCount=0
 
-$ docker run --rm --network nazare-field python:3.12-slim python -c '<gethostbyname for each name>' scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
+$ docker run --rm --network nazare-field python:3.12-slim python -c "$R" scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
 zone field:
   scoring-engine       -> name-not-resolved
   kafka                -> resolves (172.22.0.2)
@@ -16,7 +24,7 @@ zone field:
   grafana              -> name-not-resolved
   webhook              -> name-not-resolved
 
-$ docker run --rm --network nazare-stream python:3.12-slim python -c '<gethostbyname for each name>' scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
+$ docker run --rm --network nazare-stream python:3.12-slim python -c "$R" scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
 zone stream:
   scoring-engine       -> resolves (172.21.0.3)
   kafka                -> resolves (172.21.0.2)
@@ -25,7 +33,7 @@ zone stream:
   grafana              -> name-not-resolved
   webhook              -> name-not-resolved
 
-$ docker run --rm --network nazare-storage python:3.12-slim python -c '<gethostbyname for each name>' scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
+$ docker run --rm --network nazare-storage python:3.12-slim python -c "$R" scoring-engine kafka telegraf-ingest influxdb3-core grafana webhook
 zone storage:
   scoring-engine       -> name-not-resolved
   kafka                -> name-not-resolved

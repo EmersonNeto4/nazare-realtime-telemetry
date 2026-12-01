@@ -94,12 +94,11 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - o simulador (seed 2026, 5 min) publicou as 4832 mensagens a partir da field;
   - dois `up` seguidos: os três jobs `exited (0)`.
 
-  O primeiro `evidence/A_probe.json` (na #7) era provisório para o `scoring-engine` (revisão do #29): o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`), por isso o `name-not-resolved` dele não distinguia "isolado" de "em baixo".
-
-  **Evidência definitiva (#33, 2026-11-30, depois do #32):** numa plataforma limpa (`down -v`, token novo, dois `up`), com os 8 serviços `running` e `RestartCount=0` em todos:
+  `evidence/A_probe.json` guardado na #7 (2026-11-28, plataforma limpa, depois de dois `up`). **É provisório para o `scoring-engine` (revisão do #29):** o DNS do Docker só resolve contentores a correr, e o motor estava em `Restarting` (sem `engine.py`); da própria stream, `scoring-engine` também dava `name-not-resolved`. Prova provisória: um substituto com o alias `scoring-engine` na stream (`python -m http.server 9999`) resolve e aceita ligação a partir da stream, dá `name-not-resolved` a partir da field, e o probe marca-o `as_designed: true`. Depois da #3, com o motor `Up`, voltar a gerar o `A_probe.json` e guardar a resolução a partir da stream. O `V3_ps.txt` fica para a mesma altura.
+- **Atualização (2026-11-30, #33): evidência definitiva**, depois do #32. Numa plataforma limpa (`down -v`, token novo, dois `up`), com os 8 serviços `running` e `RestartCount=0` em todos:
   - `evidence/V3_ps.txt`: as duas saídas do `ps -a` (3 jobs `Exited (0)` nas duas vezes);
-  - `evidence/A_probe.json`: 7/7 `as_designed: true`, com o motor a correr;
-  - `evidence/A_dns.txt`: resolução por zona. Da field só o `kafka`; da stream o `scoring-engine`, o `kafka` e o `telegraf-ingest`; da storage o `telegraf-ingest`, o `influxdb3-core`, o `grafana` e o `webhook`.
+  - `evidence/A_probe.json`: 7/7 `as_designed: true`, com o motor a correr (igual byte a byte ao provisório: o probe só vê a field, onde o motor dá `name-not-resolved` esteja em baixo ou isolado);
+  - `evidence/A_dns.txt`: resolução por zona, que é o que distingue "isolado" de "em baixo". Da field só o `kafka`; da stream o `scoring-engine`, o `kafka` e o `telegraf-ingest`; da storage o `telegraf-ingest`, o `influxdb3-core`, o `grafana` e o `webhook`.
 
 ### #9 — Serviços scoring-engine, telegraf-ingest e telegraf-edge; política de restart
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D13 (e D8, D6) · **PR/Issue:** #5
