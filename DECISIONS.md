@@ -221,3 +221,14 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
+
+### #18 — Checkpoint C: três seeds, uma plataforma limpa por seed
+- **Data:** 2026-12-01 · **Quem:** Gonçalo (issue conjunta) · **DDR:** — · **PR/Issue:** #9
+- **Decisão:**
+  1. Correr três seeds: **2026**, **11** e **7**. A issue pede 2026 e 11; o guia (V5) pede uma seed que não seja a 2026 e uma segunda numa plataforma limpa. A 7 nunca tinha sido usada (o E2 e o E4 usaram a 12).
+  2. Uma plataforma limpa por seed: `down -v` → `make_token.py --force` → `up -d --build` → os três jobs `exited (0)` → simulator → `verify`. O `verify` espera uma só heat no Kafka e no InfluxDB.
+  3. Esperar 90 s depois do fim do simulator antes do `verify`, para darem entrada as últimas janelas e escritas. Se um hard check falhasse, havia uma segunda tentativa 60 s depois, registada no ficheiro. Não foi preciso.
+  4. Cada ficheiro guarda a saída completa do `verify`, com um cabeçalho (comando, commit, espera) e `exit code` no fim, como pede o guia.
+- **Alternativas:** só a seed 11, como na tabela final do guia; várias seeds sobre a mesma plataforma (o `verify` falharia, porque espera uma heat).
+- **Porquê:** a defesa usa uma seed desconhecida. Passar em três seeds diferentes, a partir de zero, mostra que nada depende da 2026 e que o arranque não tem passos manuais.
+- **Evidência:** `evidence/V5_verify_seed2026.txt`, `V5_verify_seed11.txt` e `V5_verify_seed7.txt`, sobre o `dev` em `048f6f6`. K1–K4, I1–I3 e A1–A3 `[PASS]` à primeira tentativa, `exit code: 0` nas três. Late: 52, 43 e 35; contado + late = 9510 = enviado em todas. G1 dá `warn` (0 painéis) porque o dashboard ainda não está no `dev` (PR #35).
