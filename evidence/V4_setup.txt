@@ -1,0 +1,69 @@
+# V4 - what exists after the start, before any heat (clean copy, fb1dd19, 2026-12-01T20:44:32Z)
+
+$ docker compose exec -T kafka kafka-topics.sh --bootstrap-server kafka:9092 --list   (V4.1)
+__consumer_offsets
+nazare.athlete.telemetry
+nazare.buoy.conditions
+nazare.heat.control
+nazare.leaderboard
+nazare.metrics.window
+nazare.platform.metrics
+nazare.ride.events
+nazare.telemetry.late
+
+$ docker compose exec -T influxdb3-core influxdb3 query --database nazare "SHOW TABLES"   (V4.2)
++---------------+--------------------+-------------------------------------+------------+
+| table_catalog | table_schema       | table_name                          | table_type |
++---------------+--------------------+-------------------------------------+------------+
+| public        | iox                | athlete_telemetry                   | BASE TABLE |
+| public        | iox                | athlete_window                      | BASE TABLE |
+| public        | iox                | buoy_conditions                     | BASE TABLE |
+| public        | iox                | internal_agent                      | BASE TABLE |
+| public        | iox                | internal_gather                     | BASE TABLE |
+| public        | iox                | internal_memstats                   | BASE TABLE |
+| public        | iox                | internal_serializer                 | BASE TABLE |
+| public        | iox                | internal_write                      | BASE TABLE |
+| public        | system             | distinct_caches                     | BASE TABLE |
+| public        | system             | influxdb_schema                     | BASE TABLE |
+| public        | system             | last_caches                         | BASE TABLE |
+| public        | system             | parquet_files                       | BASE TABLE |
+| public        | system             | processing_engine_logs              | VIEW       |
+| public        | system             | processing_engine_trigger_arguments | BASE TABLE |
+| public        | system             | processing_engine_triggers          | BASE TABLE |
+| public        | system             | queries                             | BASE TABLE |
+| public        | information_schema | tables                              | VIEW       |
+| public        | information_schema | views                               | VIEW       |
+| public        | information_schema | columns                             | VIEW       |
+| public        | information_schema | df_settings                         | VIEW       |
+| public        | information_schema | schemata                            | VIEW       |
+| public        | information_schema | routines                            | VIEW       |
+| public        | information_schema | parameters                          | VIEW       |
++---------------+--------------------+-------------------------------------+------------+
+
+$ docker compose logs --no-log-prefix alarms-init   (V4.3, second up)
+ok       influxdb3 install package influxdata-plugin-utils>=0.3.0 requests httpx twilio
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/notifier/notifier_plugin.py --trigger-spec request:notify notifier
+         Trigger notifier created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_telemetry --trigger-arguments measurement=athlete_telemetry,field_conditions=hr_bpm>185-CRITICAL,senders=http,trigger_count=10,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] hr_critical: FC acima de 185 bpm em $trigger_count leituras seguidas (ultima $actual) em $row hr_critical
+         Trigger hr_critical created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_window --trigger-arguments measurement=athlete_window,field_conditions=count<20-ERROR,senders=http,trigger_count=1,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] signal_lost: menos de 20 leituras numa janela de 30 s (count $actual) em $row signal_lost
+         Trigger signal_lost created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:buoy_conditions --trigger-arguments measurement=buoy_conditions,field_conditions=hs_m>8-WARN,senders=http,trigger_count=3,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] hs_advisory: altura significativa acima de 8 m em $trigger_count leituras seguidas da boia (ultima $actual m) em $row hs_advisory
+         Trigger hs_advisory created successfully
+alarms are ready
+ok       influxdb3 install package influxdata-plugin-utils>=0.3.0 requests httpx twilio
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/notifier/notifier_plugin.py --trigger-spec request:notify notifier
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_telemetry --trigger-arguments measurement=athlete_telemetry,field_conditions=hr_bpm>185-CRITICAL,senders=http,trigger_count=10,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] hr_critical: FC acima de 185 bpm em $trigger_count leituras seguidas (ultima $actual) em $row hr_critical
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_window --trigger-arguments measurement=athlete_window,field_conditions=count<20-ERROR,senders=http,trigger_count=1,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] signal_lost: menos de 20 leituras numa janela de 30 s (count $actual) em $row signal_lost
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:buoy_conditions --trigger-arguments measurement=buoy_conditions,field_conditions=hs_m>8-WARN,senders=http,trigger_count=3,http_webhook_url=http://webhook:8080/alert,notification_text=[$level] hs_advisory: altura significativa acima de 8 m em $trigger_count leituras seguidas da boia (ultima $actual m) em $row hs_advisory
+alarms are ready
+
+$ curl -s http://localhost:3000/api/health   (V4.4)
+{
+  "database": "ok",
+  "version": "12.4.3",
+  "commit": "86c83248"
+}
+
+$ curl -s http://localhost:3000/api/dashboards/uid/nazare-heat   (V4.4, without login: title, panels with a query)
+nazare-heat | Nazare heat - live | 4 panels, 4 with a query | folder: Nazare
