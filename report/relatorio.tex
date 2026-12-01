@@ -205,10 +205,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     (\code{name-not-resolved}). Um contentor na \code{field} não abre ligações para fora (\code{1.1.1.1:443}),
     em \code{stream} e \code{storage} sim. Com a \code{field} interna, as portas 9094, 8181, 8888 e 3000 continuam
     acessíveis do anfitrião e o simulador publica a heat completa. Dois \code{up} seguidos: os três jobs
-    \code{exited (0)}. Relatório do probe numa plataforma limpa: \code{evidence/A\_probe.json}. O DNS do Docker
-    só resolve contentores a correr: com o motor em \code{Restarting}, o seu \code{name-not-resolved} não prova o
-    isolamento; um substituto com o alias \code{scoring-engine} na \code{stream} resolve a partir da \code{stream}
-    e não a partir da \code{field}. \todo{novo \code{A\_probe.json} e \code{V3\_ps.txt} com o motor a correr (\#3)}}
+    \code{exited (0)} (\code{evidence/V3\_ps.txt}). O DNS do Docker só resolve contentores a correr, por isso a
+    prova foi feita com os 8 serviços \code{running}: o probe (\code{evidence/A\_probe.json}) e a resolução por
+    zona (\code{evidence/A\_dns.txt}), em que o \code{scoring-engine} resolve a partir da \code{stream} e não a
+    partir da \code{field}.}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
   {Um ponto é identificado por measurement + conjunto de tags + timestamp; escrever o mesmo ponto duas vezes
@@ -226,7 +226,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     classificação (I3); com (ii) não haveria timestamp a usar. O leaderboard é por isso a única measurement
     \emph{sem} idempotência: um replay do motor (E1) ou uma reentrega do Telegraf (E2) cria linhas a mais. É
     inofensivo porque só conta a última linha por atleta e o tópico tem uma partição: a ordem é preservada e a
-    última linha escrita é sempre o estado final. A desvantagem desta identidade aparece em
+    última linha escrita é sempre o estado final. Não é instantâneo: depois de um restart, o motor relê as notas
+    desde o início e volta a publicar a história do leaderboard, e durante esse replay a última linha por atleta
+    mostra uma classificação antiga \todo{confirmar e medir na E1}. A desvantagem desta identidade aparece em
     \code{ride\_score}: as revisões de uma onda têm as mesmas tags e o mesmo \code{ts}, por isso fica a última que
     \emph{chega}, não a de \code{rev} maior, e as revisões podem ultrapassar-se no caminho. (iii) guardaria todas
     as revisões, mas mudaria o contrato; a classificação correta vem do merge do motor (D5). As tags são indexadas
@@ -253,9 +255,19 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     o InfluxDB está em baixo; o travão é o Kafka, que guarda o resto. Com (i), o
     coordenador do group distribuiria as partições de todos os tópicos pelos membros do group: a cada rebalance um
     input receberia partições de um tópico que não sabe interpretar (ou nenhuma), e os offsets seriam confirmados
-    por quem não escreveu as mensagens. \todo{comportamento observado na E2}}
+    por quem não escreveu as mensagens. Na E2 viu-se o mecanismo: com o InfluxDB parado, o offset confirmado de
+    todos os groups do ingest ficou parado e o lag cresceu ao ritmo da produção; o limite
+    \code{max\_undelivered\_messages} não se vê no lag, porque o lag conta também o que o Telegraf já leu e
+    ainda não confirmou. A E2b (a mesma paragem, com as métricas internas do ingest) mediu-o por dentro: o input da telemetria deixa de ler com 2000 mensagens por
+    confirmar, o buffer do agente estabiliza e o excesso fica no Kafka. Uma paragem longa custa lag, não memória
+    nem perdas.}
   {Sete groups \code{nazare-ingest-*} no \code{kafka-consumer-groups.sh --list}; depois de \code{kill} e
-    \code{start} do ingest, lag 0 e as mesmas 4710 linhas (decisão \#9). \todo{E2}}
+    \code{start} do ingest, lag 0 e as mesmas 4710 linhas (decisão \#9). E2 (seed 12, InfluxDB parado 56\,s):
+    27 escritas falhadas (\code{no such host}), nenhuma métrica descartada; lag da telemetria de 87 para 2954
+    ($\approx$62/s) e de volta a $\approx$100 7\,s depois do \code{start}; I1--I3 \code{[PASS]} com 9510 linhas
+    (\code{evidence/E2\_*}). E2b (mesma perturbação, com as métricas internas do ingest): \code{metrics\_gathered}
+    da telemetria parado em 4805 durante 20\,s ($\approx$2000 por confirmar); buffer em 2153 aos 35\,s e 2255 no
+    fim da paragem, com o lag em 3077; 0 métricas descartadas (\code{evidence/E2b\_*}).}
 
 \ddr{D11}{Desenho dos alarmes, em particular o atleta silencioso}
   {Três triggers \textit{data-write} do plugin \code{threshold\_deadman\_checks}, criados pelo job
@@ -285,8 +297,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     \code{trigger\_count} envia o alerta e \emph{recomeça do zero}, por isso uma violação longa alerta mais de uma
     vez (24 leituras de FC dão alertas na 10.ª e na 20.ª). ``Consecutivas'' é pela ordem de escrita, não pelo
     tempo do evento, e um duplicado ou um replay (E1, E2) volta a contar. Os contadores vivem na cache do
-    Processing Engine, em memória do \code{influxdb3-core}: um reinício (E2) deve pôr a zero uma sequência a meio
-    \todo{confirmar na E2}. \textbf{Desvio à especificação:} como a tag \code{phase} faz parte do identificador,
+    Processing Engine, em memória do \code{influxdb3-core}: um reinício deve pôr a zero uma sequência a meio (na E2
+    a queda do \code{a05} caiu inteira dentro da paragem e não ficou dividida, por isso não foi observado). Na E2 os triggers retomaram sozinhos e os 5
+    alertas chegaram todos num lote, quando o atraso foi escrito: uma paragem do InfluxDB atrasa os alertas
+    tanto quanto dura. \textbf{Desvio à especificação:} como a tag \code{phase} faz parte do identificador,
     o \code{hr\_critical} conta por atleta \emph{e} fase, e o enunciado pede ``of one athlete''; uma sequência
     que atravesse uma mudança de fase recomeça. Emulámos o contador em 402 cenários (seeds 1--200 e 2026, 5 e
     10~min): esse caso nunca ocorre no simulador (FC máxima fora da queda severa: 169,7 em \code{ride}, 182 numa
@@ -364,9 +378,22 @@ Protocolo: hipótese (escrita antes) $\rightarrow$ estado estável $\rightarrow$
 ID & Hipótese & Observação & Conclusão \\
 \midrule
 E1 & \todo{matar o engine a meio} & & \\
-E2 & \todo{parar o InfluxDB 60 s} & & \\
+E2 & InfluxDB parado 60\,s: o Telegraf não confirma o que não escreveu, o lag sobe e nada se perde; o lag
+  da telemetria pára perto de 1800 (\code{max\_undelivered\_messages}); o motor não é afetado; os alarmes
+  chegam atrasados.
+  & 27 escritas falhadas, nenhuma descartada; lag 87$\to$2954 ($\approx$62/s) e de volta 7\,s depois do
+  \code{start}; motor sem tendência no lag; 5 alertas num lote depois do \code{start}; I1--I3 e A1--A3
+  \code{[PASS]}.
+  & Confirmada, exceto o limite: o lag conta o que foi lido sem confirmar, por isso não pára no limite
+  (que limita a memória, não o lag). Não perder vem de confirmar só depois de escrever (D10). \\
 E3 & \todo{reset de offsets da telemetria} & & \\
-E4 & \todo{à nossa escolha} & & \\
+E2b & O \code{max\_undelivered\_messages} visto por dentro (a H2 refutada da E2): com o InfluxDB parado, o buffer
+  do ingest estabiliza perto de 2000--2200 em $\approx$30\,s, e o lag continua a subir.
+  & Telemetria deixa de ser lida em 4805 ($\approx$2000 por confirmar); buffer 2153 aos 35\,s, 2255 no fim; lag
+  3077; 0 descartadas; esvazia em $<$10\,s; I1--I3 \code{[PASS]}.
+  & Confirmada: o limite protege a memória do Telegraf, e o Kafka guarda o excesso. O lag mede o que não foi
+  confirmado, não o que está em memória (D10). \\
+E4 & \todo{InfluxDB parado a meio da queda severa (contadores do plugin, D11)} & & \\
 \bottomrule
 \end{tabularx}
 \caption{Experiências E1--E4. Comandos, logs e saídas do \code{verify} em \code{evidence/}.}
@@ -386,6 +413,10 @@ Ficheiro em \code{evidence/} & O que prova \\
 \code{V2\_engine.txt} & testes públicos e outras seeds (Checkpoint B) \\
 \code{V5\_verify\_seed*.txt} & K1--K4, I1--I3 (Checkpoint C) \\
 \code{V6\_webhook.txt} & alarmes recebidos (D11) \\
+\code{E2\_stop\_influx.md}, \code{E2\_timeline.txt}, \code{E2\_telegraf.log}, \code{E2\_verify\_seed12.txt}
+  & E2: hipótese, linha temporal com lags, logs do Telegraf e \code{verify} (D10, D11) \\
+\code{E2b\_max\_undelivered.md}, \code{E2b\_buffer.txt}, \code{E2b\_timeline.txt}, \code{E2b\_verify\_seed12.txt}, \code{E2b/}
+  & E2b: hipótese, buffer do ingest, lags, \code{verify} e configuração só da experiência (D10) \\
 \todo{completar} & \\
 \bottomrule
 \end{tabularx}

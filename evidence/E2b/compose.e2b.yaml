@@ -1,0 +1,7 @@
+# E2b ONLY (named E4 when it ran): overlay for the experiment, never used by the delivered platform.
+#   docker compose -f compose.yaml -f evidence/E2b/compose.e2b.yaml up -d
+# Adds one read-only config file to telegraf-ingest (see e2b_internal.conf). Nothing else changes.
+services:
+  telegraf-ingest:
+    volumes:
+      - ./evidence/E2b/e2b_internal.conf:/etc/telegraf/telegraf.d/e2b_internal.conf:ro
