@@ -337,20 +337,34 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     localmente com a tag \code{nazare-<serviço>:1.0}. Os serviços de longa duração têm \code{restart: unless-stopped};
     o \code{telegraf-ingest} só arranca depois de \code{kafka-init} e \code{influxdb3-init} terminarem com sucesso
     (\code{service\_completed\_successfully}). O token só chega a quem escreve ou lê o InfluxDB
-    (\code{env\_file: token.env}); o \code{telegraf-edge} não o recebe. \todo{jobs de set-up, dashboard provisionado (\#8, \#10)}}
-  {\todo{criar BD/alarmes/dashboard à mão; tags \code{latest}; token no repositório};
-    \code{restart: on-failure} ou \code{no} no motor.}
+    (\code{env\_file: token.env}); o \code{telegraf-edge} não o recebe. O dashboard é um ficheiro
+    (\code{dashboard/nazare.json}, uid \code{nazare-heat}) que o Grafana carrega ao arrancar, com o data source
+    referido pelo uid fixo \code{nazare-influxdb}; o SQL de cada painel está em \code{dashboard/queries.sql}.
+    \todo{jobs de set-up (\#8)}}
+  {\todo{criar BD/alarmes à mão; tags \code{latest}; token no repositório}; dashboard feito na interface do
+    Grafana; exportação com o data source substituído por uma variável; \code{restart: on-failure} ou \code{no} no motor.}
   {O \code{main.py} termina de propósito quando um envio falha (``the supervisor restarts us''): nada foi
     confirmado, e o Docker é esse supervisor; o replay depois do reinício é inofensivo (D6). \code{unless-stopped}
     reinicia após uma falha do processo, mas \textbf{não} após \code{docker compose kill}/\code{stop}, que o Docker
     trata como paragem manual: na E1 é preciso \code{docker compose start}. A ordem de arranque evita que o
-    Telegraf escreva antes de a base de dados e as tabelas dos alarmes existirem.
+    Telegraf escreva antes de a base de dados e as tabelas dos alarmes existirem. Um dashboard feito na interface
+    vive no volume \code{grafana-data} e perde-se com \code{docker compose down -v}: não é versionado, não é revisto
+    num PR e não se reproduz num arranque limpo. O ficheiro no repositório é a fonte da verdade e aparece igual em
+    cada arranque, sem cliques. O uid fixo do data source evita que o Grafana peça um data source ao importar, e o
+    uid fixo do dashboard é o que o \code{verify} (G1) procura. O intervalo por omissão vai até \code{now+10m},
+    porque com \code{--speedup} o simulador gera tempos de evento no futuro: uma bateria de $H$ minutos a $\times$4
+    acaba com a última leitura $\frac{3}{4}H$ à frente do relógio (7,5\,min com $H=10$; 15\,min com $H=20$, que pede
+    alargar o intervalo no seletor do Grafana).
     \todo{Que riscos cobre cada escolha? O que se perderia se fosse feito à mão? Custo na defesa.
     Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
   {Motor sem \code{engine.py} completo: \code{Restarting (1)}, \code{RestartCount} a subir (reinício automático após
     falha). \code{docker compose kill telegraf-ingest}: fica \code{exited (137)} sem reinício; depois de
     \code{start} retoma dos offsets confirmados (4710 linhas antes e depois, lag 0).
-    \todo{clean-start proof; \code{docker compose images}; dois \code{up} seguidos}}
+    Dashboard: V1.4 \code{nazare-heat 4 4}; aparece provisionado na pasta \code{Nazare} sem intervenção; as 6
+    queries (4 painéis e a variável) devolvem dados pelo próprio Grafana (\code{/api/ds/query}); G1 do
+    \code{verify} \code{[PASS]} (4 painéis, 4 com query); depois de \code{down -v}, token e \code{up}, o dashboard
+    e o data source existem sem cliques (\code{evidence/V6\_dashboard.png}, seed 2026).
+    \todo{clean-start proof completa (\#11); \code{docker compose images}}}
 
 % -------------------------------------------------------------------------------------
 \section{Experiências de resiliência}

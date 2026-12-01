@@ -227,6 +227,40 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
 
+### #14 — Dashboard "Nazare heat - live" como ficheiro (4 painéis, variável do atleta, intervalo até now+10m)
+- **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D13 (e D9, D11) · **PR/Issue:** #10
+- **Decisão:** `dashboard/nazare.json` (uid `nazare-heat`, refresh 5 s), escrito no formato de exportação do Grafana, com o data source pelo uid fixo `nazare-influxdb` em cada painel e em cada query. O SQL fica também em `dashboard/queries.sql`, com uma versão sem macros para o Explorer.
+
+  | Painel | Tipo | Query | Filtro de tempo |
+  |---|---|---|---|
+  | Leaderboard atual | tabela | última linha por atleta (`ROW_NUMBER() OVER (PARTITION BY athlete_id ORDER BY time DESC) = 1`), por `pos`, pontos = `x10 / 10.0` | nenhum |
+  | FC e máximo de 30 s | série temporal | `hr_bpm` (telemetria) + `hr_max` (janelas, em degrau) do `$athlete`; linha nos 185 bpm | `$__timeFilter` |
+  | Altura significativa | série temporal | `hs_m` da boia; linha nos 8 m | `$__timeFilter` |
+  | Late events por atleta | barras | `COUNT` de `late_event` com `LEFT JOIN` aos atletas do leaderboard (0 incluídos) | `$__timeFilter` no `JOIN` |
+
+  - Variável `$athlete`: `SELECT DISTINCT athlete_id FROM athlete_telemetry` (refresh quando o intervalo muda).
+  - Intervalo por omissão: `now-30m` até `now+10m`.
+- **Alternativas:** fazer o dashboard na interface e confiar no volume; exportar com o data source como variável (`${DS_...}`); lista fixa de atletas; intervalo por omissão "últimos 15 min"; leaderboard filtrado pelo intervalo; omitir os atletas sem late events.
+- **Porquê:**
+  - **Ficheiro e não interface:** um dashboard feito na interface vive no volume `grafana-data` e perde-se com `down -v`; o ficheiro é versionado, revisto num PR e aparece igual em cada arranque limpo (secção 4.6, D13).
+  - **uid fixo do data source:** com uma variável `${DS_...}`, o Grafana pede um data source ao importar e o provisionamento não funciona sem cliques.
+  - **Leaderboard sem filtro de tempo:** é o estado atual (D9); não pode desaparecer por o intervalo estar mal escolhido.
+  - **Variável lida dos dados:** nada depende da seed (a defesa usa uma seed desconhecida).
+  - **`now+10m`:** o simulador põe `t0 = agora`, mas com `--speedup 4` envia 10 min de evento em 2,5 min. Em geral (revisão do #35): uma bateria de H minutos a ×4 dura H/4 min reais, por isso a última leitura fica **¾ × H** à frente do relógio: 7,5 min com H = 10 (cabe em `now+10m`), 15 min com H = 20 (não cabe; alarga-se o intervalo no seletor do Grafana, por exemplo "now+20m"). Mantemos `now+10m` porque o guia e a defesa usam 10 min, e um intervalo maior encolhe o gráfico. Medido na seed 2026: às 23:00:57 a boia já tinha dados até às 23:09:40. Com "últimos 15 min" metade da bateria ficava fora do gráfico (o problema que o guia descreve no V6.2). Com `--speedup 1` (tempo real) a margem não faz mal.
+  - **Late com zeros:** um atleta sem barra lê-se como "sem dados" e não como "sem atrasos".
+  - **Linhas de 185 bpm e 8 m:** mostram os limites dos alarmes `hr_critical` e `hs_advisory` (D11) no mesmo gráfico.
+- **Evidência (2026-11-30):**
+  - V1.4: `nazare-heat 4 4`;
+  - o Grafana carregou o ficheiro sozinho (pasta `Nazare`, 4 painéis), sem cliques;
+  - seed 2026, 10 min, speedup 4; as 6 queries pelo próprio Grafana (`/api/ds/query`, com os macros, intervalo `now-30m..now+10m`): leaderboard 8 linhas (`a07` em 1.º com 15,0 e melhor 8,8); FC do `a01` 1200 linhas (10 min a 2 Hz); máximo de 30 s 20 janelas; boia 141 linhas; late 8 atletas; variável 8 atletas.
+  - `verify --seed 2026`: K1–K4, I1–I3, A1–A3 e **G1 `[PASS]`** (4 painéis, 4 com query);
+  - arranque limpo (`down -v`, token, dois `up`): o dashboard aparece na pasta `Nazare` e o data source `nazare-influxdb` (SQL) existe, sem cliques;
+  - no browser, a lista "Atleta" mostra `a01`–`a08` (a variável SQL funciona) e os 4 painéis têm dados: `evidence/V6_dashboard.png` (seed 2026, atleta `a01`, com a FC acima dos 185 bpm na queda e a boia acima dos 8 m).
+- **Atualização (2026-12-01, revisão do #35):**
+  - **A variável com o dashboard aberto antes da bateria.** Plataforma limpa (`down -v`, `up -d --build`), dashboard aberto com a lista "Atleta" vazia e os painéis em "No data"; bateria seed 11, 10 min, ×4, **sem recarregar a página**. A lista encheu-se sozinha com `a01`–`a08` e os 4 painéis encheram-se. No Grafana 12, cada refresh de 5 s com um intervalo relativo conta como mudança de intervalo, e a variável com `refresh: 2` volta a ser consultada. Não é preciso `refresh: 1`.
+  - **Late events só aparecem ~30 s depois do início:** a tabela `late_event` só existe depois da primeira escrita (o `setup.sh` cria apenas as três tabelas dos alarmes), e o primeiro late só é possível depois de fechar a primeira janela (50 s de evento, ~12,5 s reais a ×4). Até lá a query falha e o painel fica vazio. Todas as seeds têm leituras atrasadas por desenho, por isso não mudámos nada.
+  - **Intervalo:** a fórmula ¾ × H está no ponto `now+10m` acima e no D13.
+
 ### #15 — E2: InfluxDB parado 60 s (resultados e o que mudou na nossa leitura do lag)
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10, D11 · **PR/Issue:** #15
 - **Decisão (método):**
