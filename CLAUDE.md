@@ -92,7 +92,7 @@ docker compose --profile tools run --rm probe
 docker compose --profile run run --rm simulator --seed 2026 --heat-minutes 10 --speedup 4
 docker compose --profile tools run --rm verify --seed 2026 --heat-minutes 10
 
-# Recomeçar do zero (apaga volumes; depois é preciso token novo: make_token.py --force)
+# Recomeçar do zero (apaga volumes; o token atual continua a servir. make_token.py --force só junto com down -v)
 docker compose down -v
 
 # Relatório
