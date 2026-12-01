@@ -227,14 +227,14 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Decisão (método):**
   - hipótese escrita e confirmada num commit **antes** de correr (`c680085`, 23:32:56 UTC);
   - plataforma limpa, seed 12, 10 min, speedup 4, como no guia (V7.2);
-  - um script fez a linha temporal (`stop` aos +64 s, `start` aos +120 s) e registou o lag de todos os consumer groups a cada ~8 s. A evidência fica em `evidence/E2_*`.
+  - um script fez a linha temporal (`stop` aos +64 s, `start` aos +120 s) e registou o lag de todos os consumer groups a cada ~8 s. A evidência fica em `evidence/E2_*`; o script em `evidence/E2/e2_run.sh` (revisão do #36).
 - **Alternativas:** fazer a perturbação à mão num segundo terminal (horas imprecisas, sem amostras de lag); medir só no fim com o `verify` (não mostraria o que o Telegraf fez entretanto).
 - **Porquê:** o enunciado pede para dizer o que o Telegraf fez com as métricas e com os acks do Kafka durante a paragem. Isso só se vê com amostras durante a paragem, e não com o resultado final.
 - **Resultados:**
   - **H1 confirmada:** 27 escritas falhadas (`no such host`), nenhuma métrica descartada. O offset confirmado dos 7 groups do ingest ficou parado e, depois do `start`, o atraso foi escrito em segundos. I1–I3 `[PASS]` com 9510 linhas.
   - **H2 refutada:** previmos que o lag da telemetria parasse perto de 1800 por causa do `max_undelivered_messages = 2000`; subiu até 2954. O lag é *offset confirmado* vs fim do log, por isso conta também o que o Telegraf já leu e tem no buffer sem confirmar. O limite controla a memória do input, não o lag. Para o ver seria preciso a posição de leitura do consumidor ou as métricas internas do ingest.
-  - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria.
-  - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem.
+  - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria. As contas dão o intervalo (revisão do #36): a janela aberta mais antiga começa 20 a 50 s de evento antes da watermark, ou seja 5 a 12,5 s reais a ×4, e a ~62–64 msg/s ~310 a ~800 mensagens; observámos 331 a 750.
+  - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem: a queda do `a05` (366–378 s de evento) caiu inteira dentro da paragem (~216 a ~440 s de evento) e foi escrita de seguida depois do `start` (prova em `evidence/E2/a05_queda.txt`, revisão do #36).
 - **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
 
 ### #16 — E4: o `max_undelivered_messages` visto por dentro do Telegraf

@@ -296,7 +296,7 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     vez (24 leituras de FC dão alertas na 10.ª e na 20.ª). ``Consecutivas'' é pela ordem de escrita, não pelo
     tempo do evento, e um duplicado ou um replay (E1, E2) volta a contar. Os contadores vivem na cache do
     Processing Engine, em memória do \code{influxdb3-core}: um reinício deve pôr a zero uma sequência a meio (na E2
-    nenhuma sequência ficou dividida, por isso não foi observado). Na E2 os triggers retomaram sozinhos e os 5
+    a queda do \code{a05} caiu inteira dentro da paragem e não ficou dividida, por isso não foi observado). Na E2 os triggers retomaram sozinhos e os 5
     alertas chegaram todos num lote, quando o atraso foi escrito: uma paragem do InfluxDB atrasa os alertas
     tanto quanto dura. \textbf{Desvio à especificação:} como a tag \code{phase} faz parte do identificador,
     o \code{hr\_critical} conta por atleta \emph{e} fase, e o enunciado pede ``of one athlete''; uma sequência
