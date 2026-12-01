@@ -298,3 +298,44 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Consequência:** a explicação da E2 fica provada. D10 passa a dizer que o limite protege a memória do Telegraf e que o excesso fica no Kafka: uma paragem longa custa lag, não perdas.
 - **Nota de Git:** o ramo `exp/e4-max-undelivered` recebeu `exp/e2-stop-influx` por merge (e não por rebase, que reescreveria a data do commit da hipótese), porque a E4 edita as mesmas linhas de D10, da tabela das experiências e do índice que a E2.
 - **Atualização (2026-12-01, revisão do #37): passa a E2b.** O Emerson notou que esta experiência repete a perturbação da E2 (InfluxDB parado 60 s) com mais instrumentação, e que o enunciado pede uma quarta experiência *diferente*. Fica como continuação da E2: os ficheiros passam de `evidence/E4_*` e `evidence/E4/` para `evidence/E2b_*` e `evidence/E2b/` (`git mv`, o histórico mantém-se; os cabeçalhos das saídas gravadas ficam com o nome antigo). A E4 passa a ser **o InfluxDB parado a meio da queda severa**, que testa os contadores em memória do plugin (D11, por confirmar na E2), numa tarefa própria com a hipótese escrita primeiro. A H2 fica com a conta alinhada no tempo: às 23:50:00, lag ≈ 3077 − 3 s × 62 ≈ 2890 e telemetria no buffer ≈ 2000, logo ~890 no Kafka.
+
+### #17 — README: arranque a partir de uma cópia limpa nos três sistemas
+- **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 · **PR/Issue:** #17
+- **Decisão:** o `README.md` (em português) dá, para cada passo, o **comando e o resultado esperado**, com blocos separados para PowerShell e macOS/Linux só onde a sintaxe difere (`${PWD}` / `$PWD`, `Get-Content` / `cat`). Os passos são:
+  1. token;
+  2. `up --build` e `ps -a`;
+  3. segundo `up`;
+  4. probe;
+  5. bateria;
+  6. `verify`;
+  7. onde ver;
+  8. parar e recomeçar.
+
+  Inclui também a regra dos line endings com um comando de verificação, uma tabela de problemas comuns, o mapa do repositório e como repetir a E2 e a E4 (hoje E2b, decisão #16).
+- **Escolhas:**
+  - **Windows só com PowerShell:** o `cmd.exe` não expande `${PWD}` e daria outra sintaxe para cada comando. Uma só shell por sistema evita erros de aspas.
+  - **Não é preciso Python no anfitrião:** o token, o simulador, o probe e o `verify` correm em contentores. Só os testes do motor (opcionais) precisam de Python.
+  - **Linux:** o token é criado por um contentor que corre como root, por isso `token.env` e `secrets/` ficam com dono root. Substitui-se com o próprio comando `--force` e não à mão.
+  - **Os requisitos que vinham no rascunho** (~8 GB de memória, as portas, internet para o `alarms-init`) mantêm-se; não foram inventados requisitos.
+- **Alternativas:** README em inglês; scripts `start.sh` / `start.ps1` que escondem os comandos; instruções só para um sistema.
+- **Porquê:** o README é um entregável (secção 7) e a avaliação da Parte A inclui que as instruções funcionem em mais de uma plataforma (guia V8.2). Mostrar o comando exato e o resultado esperado é o que permite a um estranho saber se correu bem. Scripts extra seriam mais um sítio onde algo pode falhar na defesa (por exemplo, os `.ps1` com CRLF).
+- **Evidência (2026-12-01):**
+  - cópia limpa feita como o zip da entrega (`git archive HEAD`, mais o README novo): sem `aulas/`, sem `token.env` nem `secrets/admin-token.json`, sem `apiv3_`, `.sh` em LF;
+  - o README seguido **à letra** nessa cópia, no macOS:
+    - token `Wrote …`;
+    - dois `up` com os 3 jobs `Exited (0)` e os 8 serviços `Up`;
+    - probe 7/7;
+    - seed 11: 9713 mensagens, e depois de 90 s o `verify` com K1–K4, I1–I3 e A1–A3 `[PASS]` (G1 em aviso só porque o dashboard ainda está no PR #35);
+    - Grafana e Explorer a responder (200);
+    - 5 alertas no webhook;
+    - `down -v` sem contentores nem volumes a sobrar;
+  - as 6 imagens fixas existem em `amd64` e `arm64` (`docker buildx imagetools inspect`);
+  - Windows e Linux: lidos "como um estranho" (V8.2), comando a comando; não foram executados por falta de máquina.
+- **Atualização (2026-12-01, revisão do #38):**
+  - **Token depois de `down -v`.** O README dizia que era preciso gerar um token novo; o Emerson notou que não, e o guia (V3.1) diz o mesmo. Teste:
+    - (A) `down -v` → `up -d --build` **sem** gerar token: os 3 jobs `exit 0`, os ficheiros do token ficam iguais (mesmo hash) e uma query com o `token.env` dá HTTP 200. O servidor novo adota o `secrets/admin-token.json` no primeiro arranque.
+    - (B) `make_token.py --force` **sem** `down -v` → `up -d`: o `influxdb3-init` sai com `Exited (1)` e `401 Unauthorized`, o `alarms-init` e o `telegraf-ingest` ficam em `Created`, o `up` devolve 1 e a query dá 401. Esta é a armadilha real.
+    - O README (nota do passo 1, secção 7 e tabela de problemas) e a linha do `CLAUDE.md` passam a dizer isto.
+  - **`core.autocrlf`:** tirada a frase do `git config core.autocrlf false` (sem `--global` dá erro fora de um repositório, e o `.gitattributes` com `eol=lf` já força LF no checkout).
+  - **Testes do motor sem Python local:** acrescentado o comando do enunciado com `python:3.11-slim`.
+  - **E4 → E2b:** a secção "Repetir as experiências" segue o novo nome (decisão #16) e aponta para o script da E2.
