@@ -386,3 +386,12 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - `evidence/V6_dashboard_clean_start.png`: os 4 painéis com dados sem intervenção (atleta `a07`; a soma dos late events por atleta dá 43, o K3 do `verify`);
   - `evidence/D_images.txt`: imagens `arm64` com digests; `influxdata-plugin-utils==0.5.0`, `requests==2.34.2`, `httpx==0.29.0`, `twilio==9.13.0`; `influxdb3_plugins` em `c95d8c9` (os dois plugins sem alterações desde agosto de 2026).
 - **Consequência:** D13 fica completo (escolha, alternativas, justificação com os riscos, evidência). O relatório passa as 8 páginas: o corte de D9–D11 (#18) é necessário antes da entrega.
+
+### #21 — (reservado: E1, Emerson, issue #13)
+- *Por preencher no PR da E1. Lugar reservado para que os PRs em paralelo não escrevam todos no fim do ficheiro (conflitos no merge).*
+
+### #22 — (reservado: E3, Emerson, issue #14)
+- *Por preencher no PR da E3.*
+
+### #23 — (reservado: corte do relatório para 8 páginas, ambos, issue #18)
+- *Por preencher no PR do corte.*
