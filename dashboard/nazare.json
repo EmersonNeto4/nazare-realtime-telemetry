@@ -1,12 +1,323 @@
 {
   "uid": "nazare-heat",
   "title": "Nazare heat - live",
-  "tags": ["nazare", "sic"],
+  "tags": [
+    "nazare",
+    "sic"
+  ],
+  "description": "Bateria em direto: leaderboard, FC de um atleta, estado do mar e late events (secção 4.6). SQL em dashboard/queries.sql.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
+  "editable": true,
+  "graphTooltip": 1,
   "refresh": "5s",
-  "time": { "from": "now-15m", "to": "now" },
-  "templating": { "list": [] },
-  "panels": []
+  "time": {
+    "from": "now-30m",
+    "to": "now+10m"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "athlete",
+        "label": "Atleta",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "nazare-influxdb"
+        },
+        "query": "SELECT DISTINCT athlete_id FROM athlete_telemetry ORDER BY athlete_id",
+        "definition": "SELECT DISTINCT athlete_id FROM athlete_telemetry ORDER BY athlete_id",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Leaderboard atual",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "nazare-influxdb"
+      },
+      "description": "Última linha por atleta (hora de chegada). Estado atual: não depende do intervalo de tempo.",
+      "gridPos": {
+        "h": 10,
+        "w": 10,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pos."
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ondas contadas"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "nazare-influxdb"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT pos AS \"Pos.\", athlete_id AS \"Atleta\", total_x10 / 10.0 AS \"Total\", best_x10 / 10.0 AS \"Melhor\", rides_counted AS \"Ondas contadas\" FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY athlete_id ORDER BY time DESC) AS rn FROM leaderboard) WHERE rn = 1 ORDER BY pos"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "FC e máximo de 30 s: $athlete",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "nazare-influxdb"
+      },
+      "description": "FC de cada leitura e máximo da janela de 30 s (athlete_window). Linha vermelha: limite do hr_critical (185 bpm).",
+      "gridPos": {
+        "h": 10,
+        "w": 14,
+        "x": 10,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 185
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "FC máx. 30 s"
+            },
+            "properties": [
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "nazare-influxdb"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT time, hr_bpm AS \"FC (bpm)\" FROM athlete_telemetry WHERE athlete_id = '$athlete' AND $__timeFilter(time) ORDER BY time"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "nazare-influxdb"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT time, hr_max AS \"FC máx. 30 s\" FROM athlete_window WHERE athlete_id = '$athlete' AND $__timeFilter(time) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Altura significativa (boia b01)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "nazare-influxdb"
+      },
+      "description": "hs_m da boia. Linha vermelha: limite do hs_advisory (8 m).",
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 0,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "lengthm",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 8
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "nazare-influxdb"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT time, hs_m AS \"Hs (m)\" FROM buoy_conditions WHERE $__timeFilter(time) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "barchart",
+      "title": "Late events por atleta",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "nazare-influxdb"
+      },
+      "description": "Leituras que chegaram depois de a janela fechar (late_event). Atletas sem atrasos aparecem com 0.",
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 14,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Atleta",
+        "orientation": "auto",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "nazare-influxdb"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT a.athlete_id AS \"Atleta\", COUNT(l.athlete_id) AS \"Late events\" FROM (SELECT DISTINCT athlete_id FROM leaderboard) a LEFT JOIN late_event l ON l.athlete_id = a.athlete_id AND $__timeFilter(l.time) GROUP BY a.athlete_id ORDER BY a.athlete_id"
+        }
+      ]
+    }
+  ]
 }
