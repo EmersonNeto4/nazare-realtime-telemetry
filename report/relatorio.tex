@@ -238,7 +238,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     sobrescreveram-se). \code{ride\_score}: 30 mensagens, 24 linhas (24 pares \code{(ride\_id, ts)}); em
     \code{a06-R2} a rev~2 chegou antes da rev~1 e o InfluxDB ficou com a rev~1 (score 39 em vez de 27).
     Mensagens sintéticas: um late duplicado dá uma linha; duas atualizações do leaderboard dão duas linhas a 41~µs
-    de distância. \todo{I1--I3 do verify na \#9}}
+    de distância. E4 (a seed 12 publicada duas vezes, com o mesmo \code{t0}): todas as tabelas ficam com as
+    mesmas contagens, incluindo o \code{leaderboard} (82 linhas), porque o motor não volta a publicar.
+    \todo{I1--I3 do verify na \#9}}
 
 \ddr{D10}{Um consumer group do Telegraf por tópico; \code{max\_undelivered\_messages}}
   {Cada um dos 7 \code{inputs.kafka\_consumer} do \code{telegraf-ingest} tem o seu consumer group
@@ -296,7 +298,7 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     \code{medição:campo:nível:<todas as tags>}, e um valor que não viola põe o contador a 0. Ao chegar a
     \code{trigger\_count} envia o alerta e \emph{recomeça do zero}, por isso uma violação longa alerta mais de uma
     vez (24 leituras de FC dão alertas na 10.ª e na 20.ª). ``Consecutivas'' é pela ordem de escrita, não pelo
-    tempo do evento, e um duplicado ou um replay (E1, E2) volta a contar. Os contadores vivem na cache do
+    tempo do evento, e um duplicado ou um replay (E1, E2, E4) volta a contar, a partir do contador que ficou em memória. Os contadores vivem na cache do
     Processing Engine, em memória do \code{influxdb3-core}: um reinício deve pôr a zero uma sequência a meio (na E2
     a queda do \code{a05} caiu inteira dentro da paragem e não ficou dividida, por isso não foi observado). Na E2 os triggers retomaram sozinhos e os 5
     alertas chegaram todos num lote, quando o atraso foi escrito: uma paragem do InfluxDB atrasa os alertas
@@ -316,7 +318,10 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     seguidas acima de 8~m: alertas na 3.ª e na 6.ª). \code{signal\_lost} testado com janelas sintéticas: a janela
     com \code{count=0} alerta, a de \code{count=58} não. Dois \code{up} seguidos: \code{alarms-init} com
     \code{exists} nos 4 triggers e \code{exited (0)}. \todo{\code{evidence/V6\_webhook.txt} e A1--A3 com o motor
-    (\#9, \#11)}}
+    (\#9, \#11)} E4 (a mesma bateria duas vezes): 5 $\to$ 9 alertas; os \code{hr\_critical} da segunda cópia
+    saem na 6.ª e na 16.ª leituras da queda (``ultima 193.2'' e ``191.0''), e não na 10.ª e na 20.ª, porque o
+    contador ficou em 4, como o modelo previa; o \code{signal\_lost} não repete, porque o motor não volta a
+    publicar janelas.}
 
 \ddr{D12}{Aritmética inteira nas estatísticas das janelas}
   {Cada valor é convertido para inteiro na escala das suas casas decimais (velocidade $\times100$,
@@ -379,7 +384,13 @@ E2b & O \code{max\_undelivered\_messages} visto por dentro (a H2 refutada da E2)
   3077; 0 descartadas; esvazia em $<$10\,s; I1--I3 \code{[PASS]}.
   & Confirmada: o limite protege a memória do Telegraf, e o Kafka guarda o excesso. O lag mede o que não foi
   confirmado, não o que está em memória (D10). \\
-E4 & \todo{InfluxDB parado a meio da queda severa (contadores do plugin, D11)} & & \\
+E4 & A mesma bateria publicada duas vezes (mesmo \code{t0}): o motor deduplica (nada novo publicado), o
+  InfluxDB fica igual, o \code{verify} passa; os alarmes sobre dados em bruto disparam outra vez, a partir do
+  contador deixado pela primeira cópia.
+  & Motor \code{dup} +9511, \code{late} +27, \code{ok} +0; janelas e leaderboard sem mensagens novas; todas as
+  tabelas iguais; \code{verify} igual nas duas vezes; webhook 5 $\to$ 9, com ``ultima 193.2'' e ``191.0''.
+  & Confirmada, com os valores exatos do modelo: a idempotência está no motor (estado, D5) e no InfluxDB
+  (identidade do ponto, D9); os alarmes não são idempotentes (D11). \\
 \bottomrule
 \end{tabularx}
 \caption{Experiências E1--E4. Comandos, logs e saídas do \code{verify} em \code{evidence/}.}
@@ -403,6 +414,8 @@ Ficheiro em \code{evidence/} & O que prova \\
   & E2: hipótese, linha temporal com lags, logs do Telegraf e \code{verify} (D10, D11) \\
 \code{E2b\_max\_undelivered.md}, \code{E2b\_buffer.txt}, \code{E2b\_timeline.txt}, \code{E2b\_verify\_seed12.txt}, \code{E2b/}
   & E2b: hipótese, buffer do ingest, lags, \code{verify} e configuração só da experiência (D10) \\
+\code{E4\_heat\_twice.md}, \code{E4\_snapshot.txt}, \code{E4\_webhook.txt}, \code{E4\_verify\_copy*.txt}, \code{E4/}
+  & E4: hipótese, fotografias antes e depois da cópia 2, alertas, \code{verify}, script e modelo (D9, D11) \\
 \todo{completar} & \\
 \bottomrule
 \end{tabularx}
@@ -412,7 +425,8 @@ Ficheiro em \code{evidence/} & O que prova \\
 \section{Limitações}
 \resp{ambos}
 \todo{O que a plataforma NÃO garante: Kafka num só nó (sem replicação); exactly-once só ``efetivo'' (idempotência);
-leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir; \code{hr\_critical} conta por
+leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir (E4: uma carga repetida
+duplica os alertas sobre dados em bruto); contadores do plugin num reinício do InfluxDB por confirmar (E2); \code{hr\_critical} conta por
 atleta e fase e pela ordem de chegada (desvio à especificação, D11); segurança (PLAINTEXT, token no ambiente);
 watermark depende de relógios dos dispositivos; \ldots}
 

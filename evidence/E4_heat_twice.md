@@ -39,14 +39,63 @@ Webhook: 5 alertas depois da cópia 1, **9** depois da cópia 2. Os alarmes sobr
 - o Telegraf pode escrever as leituras do `a05` noutra ordem, ou o contador pode ser posto a 0 por outra leitura da mesma série, e os valores "ultima" da cópia 2 mudam;
 - o `verify` pode ler algo que a cópia 2 altera e que não previmos (H3).
 
-## 2. Execução
+## 2. Execução (2026-12-01, UTC)
 
-*(a preencher depois de correr)*
+Hipótese confirmada no commit `8b28c0b` (20:25:09). Plataforma limpa (`down -v`, `up -d --build`, os 3 jobs `exit 0`), depois `bash evidence/E4/e4_run.sh` (`E4_timeline.txt`):
+
+| Hora | Ação |
+|---|---|
+| 20:25:54 | cópia 1: `simulator --seed 12 --heat-minutes 10 --speedup 4 --t0 1796156790000` |
+| 20:29:12 | cópia 1 terminou (9708 mensagens); espera de 90 s |
+| 20:30:42 | `verify` depois da cópia 1; fotografia "after copy 1" |
+| 20:30:53 | cópia 2: o mesmo comando, o mesmo `--t0` |
+| 20:34:08 | cópia 2 terminou (9708 mensagens); espera de 90 s; fotografia "after copy 2" |
+| 20:35:45 | `verify` depois da cópia 2 |
+
+No fim, `docker compose down -v`. Ficheiros: `E4_timeline.txt`, `E4_snapshot.txt` (as duas fotografias), `E4_verify_copy1.txt` e `E4_verify_copy2.txt` (sem as linhas de build da imagem do `verify`), `E4_webhook.txt` (os alertas com a hora de chegada), `E4_engine.log` (estatísticas do motor a cada 30 s), `E4/e4_predict_seed12.txt` (a saída do modelo).
 
 ## 3. Observações
 
-*(a preencher depois de correr)*
+As duas fotografias (`E4_snapshot.txt`):
+
+| | depois da cópia 1 | depois da cópia 2 | diferença |
+|---|---|---|---|
+| Kafka `athlete.telemetry` | 9538 | 19076 | +9538 (a cópia inteira) |
+| Kafka `buoy.conditions` / `ride.events` / `heat.control` | 141 / 27 / 2 | 282 / 54 / 4 | o dobro |
+| Kafka `metrics.window` (publicado pelo motor) | 160 | 160 | **0** |
+| Kafka `telemetry.late` (publicado pelo motor) | 27 | 54 | +27 (as mesmas chaves) |
+| Kafka `leaderboard` (publicado pelo motor) | 82 | 82 | **0** |
+| InfluxDB `athlete_telemetry` | 9510 | 9510 | 0 |
+| InfluxDB `buoy_conditions` / `ride_score` | 141 / 24 | 141 / 24 | 0 |
+| InfluxDB `athlete_window` (linhas / soma de `count`) | 160 / 9483 | 160 / 9483 | 0 |
+| InfluxDB `late_event` | 27 | 27 | 0 |
+| InfluxDB `leaderboard` | 82 | 82 | **0** |
+| motor `ok` / `late` / `dup` | 9483 / 27 / 28 | 9483 / 54 / 9539 | 0 / +27 / +9511 |
+| motor `ride_applied` / `ride_ignored` | 26 / 1 | 26 / 28 | 0 / +27 |
+| motor `RestartCount` | 0 | 0 | |
+| alertas no webhook | 5 | 9 | +4 |
+
+Alertas (`E4_webhook.txt`), com a hora de chegada:
+
+| Hora | Alarme | Texto | Cópia |
+|---|---|---|---|
+| 20:27:38 | `signal_lost` | `a03`, count 0 | 1 |
+| 20:27:50 / 20:27:52 | `hr_critical` | `a05`, **ultima 194.3** / **ultima 192.8** | 1 |
+| 20:27:54 / 20:27:58 | `hs_advisory` | `b01`, ultima 10.19 m / 10.09 m | 1 |
+| 20:32:46 / 20:32:48 | `hr_critical` | `a05`, **ultima 193.2** / **ultima 191.0** | 2 |
+| 20:32:50 / 20:32:54 | `hs_advisory` | `b01`, ultima 10.19 m / 10.09 m | 2 |
+
+`verify` depois da cópia 1 e depois da cópia 2: as **mesmas** linhas, K1–K4, I1–I3 e A1–A3 `[PASS]`, exit code 0 (K3: 27 late; I1: 9510 linhas). G1 em aviso porque este ramo ainda não tem o dashboard (PR #35).
 
 ## 4. Conclusão
 
-*(a preencher depois de correr)*
+| Hipótese | Resultado |
+|---|---|
+| **H1** o motor é idempotente | **Confirmada.** A cópia 2 deu `dup` +9511 e `late` +27 (exatamente as 9538 mensagens), `ok` +0; nenhuma janela e nenhuma linha de leaderboard publicadas; as 27 notas foram todas ignoradas (`ride_ignored` +27), porque são revisões já aplicadas. O motor não reiniciou. |
+| **H2** o InfluxDB fica igual | **Confirmada.** Todas as tabelas com as mesmas contagens. As 9538 + 141 + 27 mensagens reescritas caíram em pontos que já existiam (mesma medição, tags e timestamp). O leaderboard ficou em 82 linhas: sem replay do motor não há linhas a mais (ao contrário do que esperamos na E1). |
+| **H3** o `verify` passa nas duas vezes | **Confirmada**, com as mesmas linhas de detalhe. |
+| **H4** os alarmes não são idempotentes | **Confirmada, com os valores exatos do modelo.** `hr_critical` e `hs_advisory` dispararam outra vez (5 → 9 alertas). Os dois `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0", a 6.ª e a 16.ª leituras da queda, e não a 10.ª e a 20.ª: o contador continuou do 4 em que a cópia 1 o deixou. O `signal_lost` não repetiu, porque o motor não publicou janelas novas. |
+
+**O que isto mostra.** A idempotência da plataforma está em dois sítios, por razões diferentes: no **motor**, porque se lembra das janelas fechadas e das leituras que contou (estado, D5); no **InfluxDB**, porque um ponto é a sua identidade (medição + tags + timestamp) e reescrevê-lo não cria outro (D9). Os **alarmes** não são idempotentes: um trigger *data-write* reage a cada escrita, mesmo que repita um ponto igual, e "consecutivas" quer dizer "pela ordem de escrita" (D11). Uma carga repetida, um replay ou uma reentrega dão alertas a dobrar à equipa de segurança, mesmo com os dados certos. Os alarmes sobre dados derivados pelo motor (`signal_lost`, sobre `athlete_window`) ficam protegidos pela deduplicação do motor; os que vigiam os dados em bruto (`hr_critical`, `hs_advisory`) não.
+
+A E4 confirma também, de passagem, uma parte do D11 que ficou por ver na E2: os contadores ficam na memória do servidor entre escritas, e a cópia 2 começou do 4 deixado pela cópia 1. O que acontece a esses contadores num **reinício** do InfluxDB continua por confirmar (Limitações).

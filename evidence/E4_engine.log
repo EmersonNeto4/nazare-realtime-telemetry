@@ -1,0 +1,20 @@
+2026-12-01 20:25:49,790 kafka.consumer.fetcher Resetting offset for partition TopicPartition(topic='nazare.heat.control', partition=0) to offset 0.
+2026-12-01 20:26:19,841 scoring-engine stats {'ok': 179, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=1796156800000 open_windows=8
+2026-12-01 20:26:49,954 scoring-engine stats {'ok': 2104, 'late': 4, 'dup': 6, 'ride_applied': 2, 'ride_ignored': 0} watermark=1796156920000 open_windows=16
+2026-12-01 20:27:20,071 scoring-engine stats {'ok': 4028, 'late': 6, 'dup': 14, 'ride_applied': 9, 'ride_ignored': 0} watermark=1796157040000 open_windows=16
+2026-12-01 20:27:50,074 scoring-engine stats {'ok': 5851, 'late': 11, 'dup': 20, 'ride_applied': 16, 'ride_ignored': 1} watermark=1796157160000 open_windows=16
+2026-12-01 20:28:20,156 scoring-engine stats {'ok': 7764, 'late': 18, 'dup': 24, 'ride_applied': 21, 'ride_ignored': 1} watermark=1796157280000 open_windows=16
+2026-12-01 20:28:50,596 scoring-engine stats {'ok': 9483, 'late': 25, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157400000 open_windows=8
+2026-12-01 20:29:20,744 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+2026-12-01 20:29:50,980 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+2026-12-01 20:30:21,227 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+2026-12-01 20:30:51,375 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+2026-12-01 20:31:21,432 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 570, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+2026-12-01 20:31:51,564 scoring-engine stats {'ok': 9483, 'late': 31, 'dup': 2509, 'ride_applied': 26, 'ride_ignored': 4} watermark=1796157490000 open_windows=0
+2026-12-01 20:32:21,568 scoring-engine stats {'ok': 9483, 'late': 33, 'dup': 4424, 'ride_applied': 26, 'ride_ignored': 11} watermark=1796157490000 open_windows=0
+2026-12-01 20:32:51,690 scoring-engine stats {'ok': 9483, 'late': 41, 'dup': 6270, 'ride_applied': 26, 'ride_ignored': 19} watermark=1796157490000 open_windows=0
+2026-12-01 20:33:21,736 scoring-engine stats {'ok': 9483, 'late': 48, 'dup': 8183, 'ride_applied': 26, 'ride_ignored': 25} watermark=1796157490000 open_windows=0
+2026-12-01 20:33:52,185 scoring-engine stats {'ok': 9483, 'late': 53, 'dup': 9539, 'ride_applied': 26, 'ride_ignored': 28} watermark=1796157490000 open_windows=0
+2026-12-01 20:34:22,261 scoring-engine stats {'ok': 9483, 'late': 54, 'dup': 9539, 'ride_applied': 26, 'ride_ignored': 28} watermark=1796157490000 open_windows=0
+2026-12-01 20:34:52,550 scoring-engine stats {'ok': 9483, 'late': 54, 'dup': 9539, 'ride_applied': 26, 'ride_ignored': 28} watermark=1796157490000 open_windows=0
+2026-12-01 20:35:22,858 scoring-engine stats {'ok': 9483, 'late': 54, 'dup': 9539, 'ride_applied': 26, 'ride_ignored': 28} watermark=1796157490000 open_windows=0
