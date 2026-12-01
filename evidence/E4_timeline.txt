@@ -1,0 +1,22 @@
+20:25:54  # E4 - the same heat twice: seed 12, 10 min, speedup 4, --t0 1796156790000 in both copies; clean platform
+20:25:54  $ docker compose --profile run run --rm simulator --seed 12 --heat-minutes 10 --speedup 4 --t0 1796156790000   (copy 1)
+20:29:12  copy 1: heat H1: seed=12 t0=1796156790000 duration=10.0 min speedup=4.0 | done: 9708 messages sent
+20:29:12  waiting 90 s for the last windows and writes
+20:30:42  $ docker compose --profile tools run --rm verify --seed 12 --heat-minutes 10   (after copy 1)
+20:30:46  verify -> 10 PASS, 0 FAIL, exit 0
+== after copy 1 (20:30:46)
+kafka   athlete.telemetry=9538 buoy.conditions=141 ride.events=27 heat.control=2 metrics.window=160 telemetry.late=27 leaderboard=82 
+influx  telemetry_rows=9510 buoy_rows=141 ride_rows=24 window_rows=160 window_sum=9483 late_rows=27 leaderboard_rows=82
+alerts  total=5 hr_critical=2 signal_lost=1 hs_advisory=2
+engine  RestartCount=0 2026-12-01 20:30:51,375 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796157490000 open_windows=0
+20:30:53  $ docker compose --profile run run --rm simulator --seed 12 --heat-minutes 10 --speedup 4 --t0 1796156790000   (copy 2)
+20:34:08  copy 2: heat H1: seed=12 t0=1796156790000 duration=10.0 min speedup=4.0 | done: 9708 messages sent
+20:34:08  waiting 90 s for the last windows and writes
+== after copy 2 (20:35:38)
+kafka   athlete.telemetry=19076 buoy.conditions=282 ride.events=54 heat.control=4 metrics.window=160 telemetry.late=54 leaderboard=82 
+influx  telemetry_rows=9510 buoy_rows=141 ride_rows=24 window_rows=160 window_sum=9483 late_rows=27 leaderboard_rows=82
+alerts  total=9 hr_critical=4 signal_lost=1 hs_advisory=4
+engine  RestartCount=0 2026-12-01 20:35:22,858 scoring-engine stats {'ok': 9483, 'late': 54, 'dup': 9539, 'ride_applied': 26, 'ride_ignored': 28} watermark=1796157490000 open_windows=0
+20:35:45  $ docker compose --profile tools run --rm verify --seed 12 --heat-minutes 10   (after copy 2)
+20:35:46  verify -> 10 PASS, 0 FAIL, exit 0
+20:35:46  end

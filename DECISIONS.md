@@ -339,3 +339,32 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **`core.autocrlf`:** tirada a frase do `git config core.autocrlf false` (sem `--global` dá erro fora de um repositório, e o `.gitattributes` com `eol=lf` já força LF no checkout).
   - **Testes do motor sem Python local:** acrescentado o comando do enunciado com `python:3.11-slim`.
   - **E4 → E2b:** a secção "Repetir as experiências" segue o novo nome (decisão #16) e aponta para o script da E2.
+
+### #18 — Checkpoint C: três seeds, uma plataforma limpa por seed
+- **Data:** 2026-12-01 · **Quem:** Gonçalo (issue conjunta) · **DDR:** — · **PR/Issue:** #9
+- **Decisão:**
+  1. Correr três seeds: **2026**, **11** e **7**. A issue pede 2026 e 11; o guia (V5) pede uma seed que não seja a 2026 e uma segunda numa plataforma limpa. A 7 nunca tinha sido usada (o E2 e o E4 usaram a 12).
+  2. Uma plataforma limpa por seed: `down -v` → `make_token.py --force` → `up -d --build` → os três jobs `exited (0)` → simulator → `verify`. O `verify` espera uma só heat no Kafka e no InfluxDB.
+  3. Esperar 90 s depois do fim do simulator antes do `verify`, para darem entrada as últimas janelas e escritas. Se um hard check falhasse, havia uma segunda tentativa 60 s depois, registada no ficheiro. Não foi preciso.
+  4. Cada ficheiro guarda a saída completa do `verify`, com um cabeçalho (comando, commit, espera) e `exit code` no fim, como pede o guia.
+- **Alternativas:** só a seed 11, como na tabela final do guia; várias seeds sobre a mesma plataforma (o `verify` falharia, porque espera uma heat).
+- **Porquê:** a defesa usa uma seed desconhecida. Passar em três seeds diferentes, a partir de zero, mostra que nada depende da 2026 e que o arranque não tem passos manuais.
+- **Evidência:** `evidence/V5_verify_seed2026.txt`, `V5_verify_seed11.txt` e `V5_verify_seed7.txt`, sobre o `dev` em `048f6f6`. K1–K4, I1–I3 e A1–A3 `[PASS]` à primeira tentativa, `exit code: 0` nas três. Late: 52, 43 e 35; contado + late = 9510 = enviado em todas. G1 dá `warn` (0 painéis) porque o dashboard ainda não está no `dev` (PR #35).
+
+### #19 — E4: a mesma bateria publicada duas vezes (idempotência de ponta a ponta)
+- **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D9, D11 (e D5, do motor) · **PR/Issue:** #16
+- **Decisão (escolha da experiência):** publicar a bateria duas vezes, um dos exemplos do enunciado. Foi a preferência do Emerson na revisão do #37, depois de a primeira ideia (InfluxDB reiniciado a meio da queda severa, para testar os contadores em memória do D11) ter o mesmo problema da E2b: usava o mesmo comando da E2. Esta é uma perturbação diferente (nada é parado; a entrada é duplicada na origem) e testa três sítios ao mesmo tempo: o motor (D5), o InfluxDB (D9) e os alarmes (D11).
+- **Decisão (método):**
+  - plataforma limpa; seed 12, 10 min, `--speedup 4`, a mesma heat da E2, que dá os valores de referência;
+  - o simulador corre duas vezes com o **mesmo `--t0`**, para as duas cópias serem iguais mensagem a mensagem (sem `--t0` cada corrida começa noutra hora e seria outra heat). Com `--speedup` diferente de 1, o simulador marca o ritmo a partir do momento em que arranca, por isso o `--t0` só fixa os `ts`;
+  - a cópia 2 começa depois de a cópia 1 estar processada (90 s e um `verify`); fotografias antes e depois da cópia 2 (tópicos, tabelas, alertas, estatísticas do motor) e um `verify` no fim (`evidence/E4/e4_run.sh`);
+  - as previsões dos alarmes saem de um modelo da regra do plugin aplicado às mensagens do simulador (`evidence/E4/e4_predict.py`). Validado na cópia 1 contra a E2: prevê exatamente os alertas que a E2 recebeu (`hr_critical` 194.3 e 192.8, `hs_advisory` 10.19 e 10.09).
+  - a hipótese, o script e o modelo foram confirmados num commit antes de correr.
+- **Alternativas:** reiniciar o InfluxDB a meio da queda severa (fica como limitação: os contadores em memória do D11 continuam por confirmar); parar o Kafka (podia partir o simulador, que não podemos alterar); mudar a allowed lateness (área do motor e muda a plataforma entregue).
+- **Porquê:** com entrega *at-least-once*, a mesma mensagem pode chegar duas vezes. A pergunta que interessa é onde a plataforma é idempotente e onde não é, e esta experiência mede-o em cada camada com uma previsão que pode falhar (em particular, os valores "ultima" dos alertas da cópia 2).
+- **Resultados (2026-12-01, 20:25–20:36 UTC; `evidence/E4_*`):**
+  - **H1 confirmada:** na cópia 2 o motor deu `dup` +9511 e `late` +27 (as 9538 mensagens), `ok` +0, e não publicou janelas nem leaderboard (os tópicos ficaram em 160 e 82); as 27 notas foram ignoradas (revisões já aplicadas). `RestartCount` 0.
+  - **H2 confirmada:** todas as tabelas com as mesmas contagens (telemetria 9510, janelas 160 com soma 9483, late 27, leaderboard 82, boia 141, ride 24).
+  - **H3 confirmada:** o `verify` deu as mesmas linhas nas duas vezes (K1–K4, I1–I3, A1–A3 `[PASS]`, exit 0).
+  - **H4 confirmada, com os valores exatos do modelo:** webhook 5 → 9. Os `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0" (6.ª e 16.ª leituras da queda), porque o contador continuou do 4 deixado pela cópia 1; os `hs_advisory` repetiram-se iguais; o `signal_lost` não repetiu.
+- **Consequência para o relatório:** D9 ganha a prova de que uma carga repetida não cria linhas (nem no leaderboard, porque o motor deduplica antes). D11 ganha a prova de que os alarmes não são idempotentes e de que os contadores ficam em memória entre escritas. Limitações: uma carga repetida duplica os alertas sobre dados em bruto; o comportamento dos contadores num reinício do InfluxDB continua por confirmar.

@@ -1,0 +1,12 @@
+copy 1:
+  hr_critical  ('a05', 'wipeout')  ultima 194.3  (ts 370.5 s de evento)
+  hr_critical  ('a05', 'wipeout')  ultima 192.8  (ts 375.5 s de evento)
+  hs_advisory  b01  ultima 10.19  (ts 385.0 s de evento)
+  hs_advisory  b01  ultima 10.09  (ts 400.0 s de evento)
+counters left by copy 1 (not zero): {"('a05', 'wipeout')": 4}
+copy 2 (same rows, written again):
+  hr_critical  ('a05', 'wipeout')  ultima 193.2  (ts 368.5 s de evento)
+  hr_critical  ('a05', 'wipeout')  ultima 191.0  (ts 373.5 s de evento)
+  hs_advisory  b01  ultima 10.19  (ts 385.0 s de evento)
+  hs_advisory  b01  ultima 10.09  (ts 400.0 s de evento)
+signal_lost watches athlete_window, which only gets rows the engine publishes: see the hypothesis (H4).

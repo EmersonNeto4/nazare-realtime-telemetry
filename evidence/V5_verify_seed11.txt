@@ -1,0 +1,19 @@
+# Checkpoint C (V5): seed 11, plataforma limpa (down -v, make_token.py --force, up -d --build)
+# dev em 048f6f6; macOS arm64 (Docker Desktop); 2026-12-01T16:03:57Z
+# jobs kafka-init, influxdb3-init, alarms-init: exited (0)
+# docker compose --profile run run --rm simulator --seed 11 --heat-minutes 10 --speedup 4   (done: 9713 messages sent, exit 0)
+# espera de 90 s depois do fim do simulator; primeira tentativa do verify
+# G1 e warn porque o dashboard ainda nao esta no dev (PR #35); e um soft check e nao conta para o exit code
+$ docker compose --profile tools run --rm verify --seed 11 --heat-minutes 10
+[PASS] K1  8 rows on the leaderboard topic, expected 8
+[PASS] K2  159 counted windows, 0 differ from the reference
+[PASS] K3  43 late readings, reference 43, symmetric difference 0
+[PASS] K4  counted 9467 + late 43 = 9510, sent 9510
+[PASS] I1  9510 rows, expected 9510
+[PASS] I2  window sum 9467 + late 43 = 9510, sent 9510
+[PASS] I3  latest leaderboard row per athlete
+[PASS] A1  alert for ['a04']
+[PASS] A2  alert for ['a07']
+[PASS] A3  sea-state alert
+[warn] G1  dashboard found: True, 0 panels, 0 with a query
+exit code: 0
