@@ -409,3 +409,8 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** manter os DDR longos e cortar as experiências ou o índice (são entregáveis pedidos); letra menor ou margens mais estreitas (contorna a regra sem a cumprir).
 - **Porquê:** com os DDR longos o relatório tinha 9 páginas e ainda faltavam a introdução, o diagrama, as Limitações, a E1 e a E3. Com ¼ de página por DDR, os 13 ocupam ~3,3 páginas e o resto cabe nas 8.
 - **Evidência:** o relatório compila com 7 páginas neste ramo, sem avisos de tabela; o índice aparece completo na secção 5. Os meus DDR ocupam entre ¼ e ⅓ de página cada (medido no PDF).
+- **Atualização (2026-12-02): enunciado de 24/11.** A Parte F passou a dizer que o relatório tem **só o DDR (D1–D13), ¼ de página por entrada, no máximo 4 páginas em PDF**, e que as experiências e a restante evidência ficam fora dele (`evidence/E1.md…E4.md` e `evidence/`). O professor disse-nos que não é preciso capa e que as referências podem ser curtas. Por isso:
+  - saíram do relatório a introdução, a arquitetura (diagrama), a tabela das experiências, o índice de evidências e as limitações; o diagrama (em texto) e as limitações passaram para o `README.md`, onde continuam úteis para a defesa;
+  - a capa passou a uma linha de título; as referências usam `abbrvnat` em letra pequena;
+  - os DDR da plataforma (D1, D2, D7–D11, D13) passaram a ~¼ de página real; o D2 foi reescrito para os oito tópicos (porque têm números de partições diferentes, pergunta nova do D2);
+  - o PDF tem 4 páginas, já com as referências, antes do corte dos DDR do motor (D3–D6, D12, do Emerson).

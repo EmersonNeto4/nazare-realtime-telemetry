@@ -3,15 +3,29 @@
 Plataforma de dados em tempo real para uma bateria de surf de ondas gigantes na Nazaré (trabalho prático de Sistemas de Informação na Cloud, LIACD). Um simulador publica a telemetria dos atletas, a boia e as notas dos juízes no **Kafka**; o nosso **scoring engine** calcula janelas de 30 s, leituras atrasadas e a classificação; o **Telegraf** leva tudo para o **InfluxDB 3**, que dispara **alarmes** para um webhook; o **Grafana** mostra a bateria em direto.
 
 ```
-   zona field (sem saída)       zona stream                      zona storage
- ┌──────────────────────┐   ┌─────────────────────────────┐   ┌──────────────────────────────────┐
- │ simulator ──┐        │   │  scoring-engine             │   │  influxdb3-core ──▶ webhook      │
- │ probe       ▼        │   │      ▲      │               │   │      ▲   (alarmes: plugins)      │
- │          kafka ◀─────┼───┼──────┴──────┘               │   │      │                           │
- │                      │   │  kafka ──▶ telegraf-ingest ─┼───┼──────┘   grafana, explorer       │
- └──────────────────────┘   │  telegraf-edge ──▶ kafka    │   └──────────────────────────────────┘
-                            └─────────────────────────────┘
-   O kafka liga field e stream; o telegraf-ingest liga stream e storage. Mais nada atravessa zonas.
+┌─ field (internal, sem saída) ─────────────────────────────────┐
+│ simulator ── telemetria, boia, notas, controlo ──▶ kafka:9092 │
+│ probe ┈┈┈ verifica que só o kafka:9092 é alcançável           │
+└───────────────────────────────────────────────────────────────┘
+                               │ kafka (ponte field ↔ stream)
+                               ▼
+┌─ stream ──────────────────────────────────────────────────────┐
+│ kafka :9094 (8 tópicos) ◀┈┈ kafka-init (job: cria os tópicos) │
+│   ├── telemetria, boia, notas, controlo ──▶ scoring-engine    │
+│   ◀── janelas, late, leaderboard ────────── scoring-engine    │
+│   ◀── platform.metrics ──────────────────── telegraf-edge     │
+│   └── 7 tópicos ──▶ telegraf-ingest                           │
+└───────────────────────────────────────────────────────────────┘
+                               │ telegraf-ingest (ponte stream ↔ storage)
+                               ▼ escrita
+┌─ storage ─────────────────────────────────────────────────────┐
+│ influxdb3-core :8181 ◀┈┈ influxdb3-init, alarms-init (jobs)   │
+│   ├── triggers ──▶ notifier ──▶ webhook (alertas)             │
+│   ├── SQL ──▶ grafana :3000 (dashboard provisionado)          │
+│   └── SQL ──▶ explorer :8888                                  │
+└───────────────────────────────────────────────────────────────┘
+Mais nada da plataforma atravessa zonas (o verify, um job de verificação, liga
+stream e storage). ┈┈ = jobs e probe. Portas = as publicadas no anfitrião.
 ```
 
 Tudo corre com **um só comando** depois de gerar o token: `docker compose up -d --build` cria os tópicos, a base de dados, as tabelas, os triggers dos alarmes e o dashboard, sem nenhum passo numa interface.
@@ -159,6 +173,20 @@ e de novo `docker compose up -d --build`. **Nunca** use `--force` com os volumes
 | Um painel do dashboard diz "No data" | O intervalo de tempo não apanha a bateria | Alargar o intervalo (por exemplo "Last 3 hours") |
 | O `verify` falha logo a seguir à bateria | As últimas janelas ainda não fecharam ou não foram escritas | Esperar 1 a 2 minutos e repetir |
 | O `verify` falha numa segunda bateria | Há duas baterias na plataforma | Recomeçar do zero (secção 7) |
+
+### Rede que bloqueia o GitHub ou o PyPI
+
+O `alarms-init` é o único serviço que precisa da internet: o Processing Engine do InfluxDB descarrega os plugins (`gh:influxdata/...`) do GitHub e os pacotes Python do PyPI. Se a rede os bloquear (por exemplo, um proxy), o `alarms-init` sai com `FAILED` no log (`docker compose logs alarms-init`) e os alarmes não ficam criados; **o resto da plataforma arranca e funciona** (tópicos, motor, ingestão, dashboard, `verify` sem A1–A3). As notas da PL07 (tabela de problemas) dizem para verificar a rede e avisar o docente; depois de a rede voltar, `docker compose up -d` repete o job, que é idempotente. As versões dos pacotes e o commit e o sha256 dos plugins que usámos estão em `evidence/D_images.txt`.
+
+## Limitações (o que a plataforma não garante)
+
+1. **Disponibilidade:** o Kafka corre num só nó, sem replicação; um disco perdido perde o log.
+2. **Exactly-once:** só o efeito nos resultados é equivalente (D6, D9). Os alarmes não são idempotentes: uma carga repetida ou um replay voltam a alertar (E4).
+3. **Leituras muito atrasadas:** uma leitura que chega depois de a sua janela fechar (fim da janela + 20 s) vai para o late e não conta na janela; a watermark confia no relógio dos dispositivos.
+4. **`hr_critical`:** conta por atleta *e* fase (D11), e não sabemos o que acontece aos contadores do plugin num reinício do InfluxDB (a E2 não o pôde observar).
+5. **Segurança:** o Kafka aceita qualquer cliente em PLAINTEXT, e o token chega aos serviços numa variável de ambiente.
+6. **Reprodutibilidade futura:** as imagens são referidas por tag e os plugins `gh:` e os pacotes não têm versão fixa (registámos o que usámos).
+7. **Classificação durante um replay:** depois de um restart, o motor volta a publicar a história do leaderboard, e enquanto isso o Grafana mostra uma classificação antiga (a confirmar na E1).
 
 ## Organização do repositório
 

@@ -60,8 +60,8 @@ telegraf/                  ingest.conf (6 inputs em falta), edge.conf (vazio)
 scripts/setup/setup.sh     jobs idempotentes: db e alarms (TODO 5)
 dashboard/                 nazare.json (TODO 6, uid nazare-heat) + queries.sql
 grafana/provisioning/      datasource e provider (fornecidos)
-evidence/                  provas: A_probe.json, E1..E4, verify, screenshots
-report/                    relatorio.tex + refs.bib (máx. 8 páginas em PDF)
+evidence/                  provas: A_probe.json, E1.md…E4.md, verify, screenshots
+report/                    relatorio.tex + refs.bib (só o DDR D1–D13, máx. 4 páginas em PDF; sem capa)
 simulator/ scripts/verify/ scripts/probe/ scripts/make_token.py   (fornecidos; NÃO alterar)
 ```
 
@@ -109,7 +109,7 @@ URLs: Grafana http://localhost:3000 (admin / `nazare-lab`), Explorer http://loca
 | B | testes públicos + `check_other_seeds.py` → `all runs passed` | `evidence/V2_engine.txt` |
 | C | `verify`: K1–K4 e I1–I3 `[PASS]` | `evidence/V5_verify_*.txt` |
 | D | clean start (`down -v` → token → `up`) com alarmes e dashboard sem intervenção | screenshots, `ps -a` |
-| E | E1–E4 com hipótese escrita **antes**, comandos, logs, `verify` | `evidence/E1…E4` |
+| E | E1–E4 com hipótese escrita **antes**, comandos, logs, `verify` | `evidence/E1.md…E4.md` |
 
 ## Material das aulas
 A pasta aulas/ tem o material das aulas práticas (PL2 Docker, PL3 Build/Compose, PL4 Volumes/Redes, PL6 TICK, PL7 InfluxDB 3, PL9 Kafka). Usa-o como referência de estilo e configuração do professor (Compose, Kafka, Telegraf, InfluxDB, Grafana), mas não é o projeto. O enunciado está em docs/enunciado.pdf.
