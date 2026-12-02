@@ -187,7 +187,7 @@ O `alarms-init` é o único serviço que precisa da internet: o Processing Engin
 5. **Segurança:** o Kafka aceita qualquer cliente em PLAINTEXT, e o token chega aos serviços numa variável de ambiente.
 6. **Reprodutibilidade futura:** as imagens são referidas por tag e os plugins `gh:` e os pacotes não têm versão fixa (registámos o que usámos).
 7. **Motor que só volta depois do fim da heat:** as mensagens não trazem a hora de entrega, por isso, se o motor recuperar só depois de a bateria acabar, as leituras atrasadas da última janela podem contar como `ok` em vez de `late` (D4). Se voltar durante a bateria, o resultado é o de uma bateria sem crash (E1).
-8. **Classificação durante um replay:** depois de um restart, o motor volta a publicar a história do leaderboard, e enquanto isso o Grafana mostra uma classificação antiga (a confirmar na E1).
+8. **Classificação durante um replay:** depois de um restart, o motor volta a publicar a história do leaderboard, e enquanto isso o Grafana mostra uma classificação antiga. Na E1 durou um instante: o motor novo republicou as primeiras 41 linhas em menos de 1 ms (`evidence/E1.md`).
 
 ## Organização do repositório
 

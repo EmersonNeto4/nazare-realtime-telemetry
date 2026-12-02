@@ -49,7 +49,7 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
 
 \ddr{D1}{Um log (Kafka) entre produtores e consumidores}
   {Todos os dados passam pelo Kafka: simulador $\to$ motor $\to$ tópicos derivados $\to$ \code{telegraf-ingest}
-    $\to$ InfluxDB. Nenhum serviço escreve diretamente noutro.}
+    $\to$ InfluxDB. Nenhum produtor escreve diretamente no motor nem no InfluxDB.}
   {(i) o simulador escreve no motor; (ii) o simulador ou o motor escrevem no InfluxDB.}
   {O log é durável e cada consumidor tem o seu offset \cite{kreps2011kafka}. Com (i), um motor em baixo perdia
     leituras, não havia replay depois de um crash (D6) e o produtor ficava preso ao ritmo do consumidor. Com (ii),
@@ -67,9 +67,7 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
   {(i) sem chave; (ii) 1 partição em todos; (iii) 32 partições.}
   {O Kafka só ordena dentro de uma partição, e a chave fixa a partição \cite{kreps2011kafka}: as mensagens de um
     atleta seguem por ordem de envio (o contador ``consecutivas'' do D11 precisa disso), sem ordem global. As
-    partições seguem o volume e a necessidade de ordem: telemetria e janelas são o grosso (4); as notas são poucas
-    (2), por isso as revisões de uma onda ficam juntas mas o motor não sabe a ordem entre partições nem face à
-    telemetria, e o simulador entrega revisões fora de ordem: daí o merge pelo \code{(rev,\,\ldots)} (D5); boia,
+    partições seguem o volume e a necessidade de ordem: telemetria e janelas são o grosso (4); as notas são poucas (2); a chave \code{athlete\_id} junta as revisões de uma onda numa partição, mas o motor não sabe a ordem entre partições nem face à telemetria, e o simulador entrega revisões fora de ordem: daí o merge pelo \code{(rev,\,\ldots)} (D5); boia,
     controlo (\code{heat\_start} antes de \code{heat\_end}), late, leaderboard (a última escrita é o estado, D9) e
     métricas são uma fonte ou precisam de ordem total (1). Com (i) perdia-se a ordem por atleta; (ii) tirava o
     paralelismo; com (iii), 24 partições vazias e atletas sozinhos, e um silêncio de 45\,s só não parava a watermark
@@ -236,7 +234,9 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
     dado: quando a watermark fecha a janela \cite{akidau2015dataflow}, o motor publica \code{count=0}. Custa
     latência (40 a 70\,s) e depende do motor. O plugin conta violações seguidas por série (com a tag
     \code{phase}, um desvio a ``of one athlete'': em 402 cenários nenhuma sequência crítica mudou de fase), pela
-    ordem de escrita e em memória, e recomeça depois de cada alerta: um replay volta a alertar.}
+    ordem de escrita e em memória, e recomeça depois de cada alerta: uma queda longa alerta a cada 10 leituras (24 dão 2 alertas) e
+    um replay volta a alertar. O webhook recebe só \code{\{"message": "<texto>"\}}, com o nível, o alarme, o
+    valor e a série.}
   {Arranque limpo: 5 alertas; E2: chegaram num lote quando o InfluxDB voltou; E4: 5$\to$9, os da segunda cópia na
     6.ª e 16.ª leituras (\code{evidence/V6\_webhook.txt}, \code{E4\_webhook.txt}).}
 
@@ -261,9 +261,11 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
   {criar base de dados, alarmes ou dashboard à mão; tags \code{latest}; o token no repositório.}
   {Versões fixas e digests registados dão rastreabilidade; o token fora do repositório limita a exposição; jobs
     idempotentes e dashboard em ficheiro fazem do arranque uma função do repositório \cite{merkel2014docker}. O que
-    fosse feito à mão perdia-se com \code{down -v} e não se repetia na defesa. Riscos que ficam: imagens por tag
-    (\code{1.40} já resolve para 1.40.4), plugins \code{gh:} e pacotes por fixar, token numa variável de ambiente.
-    Não mudámos nenhuma versão.}
+    fosse feito à mão perdia-se com \code{down -v} e não se repetia na defesa. O token chega ao Grafana por variável de ambiente: aceitável aqui, porque o \code{token.env} é gerado
+    localmente, não vai para o repositório e as portas só abrem em localhost; em produção, um gestor de segredos,
+    rotação e um token só de leitura para o Grafana (o Core só tem tokens de administração). Riscos que ficam:
+    imagens por tag (\code{1.40} já resolve para 1.40.4) e plugins \code{gh:} e pacotes por fixar. Não mudámos
+    nenhuma versão.}
   {Arranque limpo numa cópia como o zip: dois \code{up} com os jobs \code{exit 0}, dashboard sem login, seed 11 com
     K1--K4, I1--I3, A1--A3 e G1 \code{[PASS]}; versões registadas (\code{evidence/D\_*}, \code{V4\_*}, \code{V6\_*}).}
 
