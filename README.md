@@ -207,4 +207,5 @@ Cada experiência tem um ficheiro curto em `evidence/` (`E1.md` … `E4.md`) com
   ```
   docker compose -f compose.yaml -f evidence/E2b/compose.e2b.yaml up -d --build
   ```
+- **E3** (reset dos offsets da telemetria), em [`evidence/E3.md`](evidence/E3.md): depois de uma bateria com o `verify` a passar, `stop` do motor, reset do group para o início e `start`. `python evidence/E3/e3_snapshot.py E3 antes` (e depois `E3 depois`) guarda o estado e diz se o conteúdo é igual. A E3b é o mesmo com a bateria a decorrer.
 - **E4** (a mesma bateria publicada duas vezes), em [`evidence/E4.md`](evidence/E4.md): numa plataforma limpa, `bash evidence/E4/e4_run.sh <pasta de saída>` corre as duas cópias com o mesmo `--t0`, tira as fotografias antes e depois da segunda e corre o `verify` nas duas vezes.
