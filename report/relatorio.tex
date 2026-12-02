@@ -81,9 +81,9 @@ Todos os valores são sintéticos (secção~2 do enunciado).
   \node[svc, minimum height=33mm, text width=12mm] (kafka) at (3.4,1.9) {\textbf{kafka}\\8 tópicos\\{\scriptsize :9094}};
   \node[svc, minimum height=33mm, text width=14mm] (ing) at (10.5,1.9) {\textbf{telegraf-}\\\textbf{ingest}\\{\scriptsize 7 inputs}};
   % stream
-  \node[svc] (eng) at (7.6,3.2) {\textbf{scoring-engine}};
-  \node[svc] (edge) at (7.6,2.0) {telegraf-edge};
-  \node[job] (kinit) at (7.6,0.45) {kafka-init};
+  \node[svc] (eng) at (8.25,3.2) {\textbf{scoring-engine}};
+  \node[svc] (edge) at (8.25,2.0) {telegraf-edge};
+  \node[job] (kinit) at (8.25,0.45) {kafka-init};
   % storage
   \node[svc] (influx) at (13.0,1.9) {\textbf{influxdb3-core}\\{\scriptsize :8181}\\{\scriptsize triggers}};
   \node[svc] (graf) at (15.9,3.3) {grafana {\scriptsize :3000}};
