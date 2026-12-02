@@ -96,6 +96,8 @@ text.append(f"influx leaderboard: rows={influx('SELECT COUNT(*) AS n FROM leader
 hook = [x for x in run(["docker", "compose", "logs", "--no-log-prefix", "webhook"]).stdout.splitlines() if '"message"' in x]
 text.append("alerts: total=%d %s" % (len(hook), " ".join(
     f"{a}={sum(a in x for x in hook)}" for a in ("hr_critical", "signal_lost", "hs_advisory"))))
+status = run(["docker", "inspect", "-f", "{{.State.Status}}, started {{.State.StartedAt}}", "nazare-scoring-engine"]).stdout
+text.append("engine: container " + status.strip())
 p = run(["docker", "logs", "nazare-scoring-engine"])
 elog = [x for x in (p.stdout + p.stderr).splitlines() if re.search(r"scoring-engine (restored|started|stats|stopping)", x)]
 for word in ("restored", "stats"):
