@@ -173,6 +173,7 @@ e de novo `docker compose up -d --build`. **Nunca** use `--force` com os volumes
 | Um painel do dashboard diz "No data" | O intervalo de tempo não apanha a bateria | Alargar o intervalo (por exemplo "Last 3 hours") |
 | O `verify` falha logo a seguir à bateria | As últimas janelas ainda não fecharam ou não foram escritas | Esperar 1 a 2 minutos e repetir |
 | O `verify` falha numa segunda bateria | Há duas baterias na plataforma | Recomeçar do zero (secção 7) |
+| Um comando colado não corre, ou corre com argumentos estranhos | Vários comandos colados de uma vez: um `docker compose exec` (por exemplo o reset dos offsets da E3) lê as linhas seguintes como entrada | Colar e correr um comando de cada vez |
 
 ### Rede que bloqueia o GitHub ou o PyPI
 
