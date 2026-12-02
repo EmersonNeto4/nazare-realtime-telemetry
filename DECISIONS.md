@@ -172,6 +172,8 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - simulador (seed 2026, 5 min): `athlete_telemetry` = 4710; `ride_score` = 24 linhas para 30 mensagens (24 pares `(ride_id, ts)`); tipos Int64/Utf8/Float64 conforme o contrato;
   - `SHOW TABLES`: 5 tabelas `internal_*` (V6.3);
   - mensagens sintéticas (heat `HTEST`): janela cheia + vazia → 2 linhas (a vazia só com `count`); late duplicado → 1 linha; duas atualizações do leaderboard → 2 linhas com timestamps em ns (41 µs de diferença), a última com `pos=1`.
+- **Atualização (2026-12-02, revisão do #45): o porquê de um group por input estava errado.** Num group partilhado, cada input só recebe partições dos tópicos que subscreve, por isso nunca receberia mensagens de um tópico que não espera. O problema real é outro: os inputs ficam acoplados (a entrada, saída ou falha de um provoca um rebalance que para todos), e dois inputs do mesmo tópico dividiriam as partições, ficando cada um só com parte dos dados. Corrigidos também o D10 e o comentário do `ingest.conf`.
+- **Atualização (2026-12-02):** o professor confirmou que são só 5 inputs novos (7 no total). O "six more inputs" do enunciado é um lapso, e o `nazare.heat.control` não é ingerido no InfluxDB.
 
 ### #12 — Alarmes: três triggers data-write do threshold_deadman_checks
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D11 (e D13) · **PR/Issue:** #8
@@ -225,6 +227,16 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
+- **Atualização (2026-12-02): recuperação depois de um crash.** Um ensaio da E1 (seed 5, motor morto 58 s) deu K2 e K3 `[FAIL]`: 15 `late` em vez de 24. Nada se perdeu nem contou a dobrar (4310 + 5185 = 9495), mas 9 leituras que deviam ser `late` contaram como `ok`.
+  - **Causa:** depois do restart, o `kafka-python` entrega o atraso uma partição de cada vez. As que ainda não foram lidas seguram o mínimo, e uma leitura atrasada da primeira encontra a janela ainda aberta. O ponto 2 impede fechar janelas cedo demais, mas não impede que fiquem abertas tempo demais. O harness público não o apanha, porque limita o afastamento entre partições a 60 s.
+  - **Decisão (a):** uma partição de telemetria que se adiante mais de 5 s (`MAX_DRIFT_MS`) à partição ativa mais atrasada espera. As leituras ficam numa fila por partição e são tratadas pela ordem do relógio. A boia não espera: só move o relógio, e o mínimo ignora quem vai à frente.
+  - **Decisão (b):** o commit também não passa da primeira leitura em espera, porque a fila só existe em memória.
+  - **Decisão (c), substitui o ponto 3:** com todas as partições idle, o relógio vai até ao maior `ts` visto, em vez de ficar onde está. Se a boia ficasse idle antes da telemetria, a última janela da heat nunca fechava.
+  - **Porquê 5 s:** é o período da boia, por isso em funcionamento normal quase ninguém espera. Em 300 seeds, um `late` está sempre a pelo menos 10,1 s do fecho da sua janela, o que deixa folga.
+  - **Alternativas:** deixar como estava (o resultado passava a depender do tempo em que o motor esteve morto); ler menos mensagens por `poll` ou pausar partições (era preciso mudar o `main.py`); usar a hora de entrega do Kafka (o `handle` não a recebe).
+  - **Limite que fica:** se o motor só voltar depois do fim da heat (a partir dos 620 s de evento), as leituras atrasadas da última janela podem contar como `ok`. Sem telemetria a seguir, nada na mensagem diz a que horas foi entregue.
+  - **Evidência:** `tests/test_catch_up.py` (7 testes; o de ponta a ponta falha com o motor antigo nas 3 seeds e passa com o novo, também com um segundo crash a meio da recuperação); 39/39 testes e `check_other_seeds` em `evidence/V2_engine.txt`. Na plataforma, `verify` com tudo `[PASS]`: seed 5 com o motor morto 54 s (24 `late` em 24) e seed 2026 sem crash (52 em 52).
+  - **Correção:** os 48 `late` da evidência acima não são a referência da seed 2026, que é 52. Essa corrida usou `--speedup 20`, em que a margem de 5 s do simulador são só 0,25 s reais, e não teria passado o K3. Com `--speedup 4`, o valor do enunciado, dá 52.
 
 ### #14 — Dashboard "Nazare heat - live" como ficheiro (4 painéis, variável do atleta, intervalo até now+10m)
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D13 (e D9, D11) · **PR/Issue:** #10
@@ -274,6 +286,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria. As contas dão o intervalo (revisão do #36): a janela aberta mais antiga começa 20 a 50 s de evento antes da watermark, ou seja 5 a 12,5 s reais a ×4, e a ~62–64 msg/s ~310 a ~800 mensagens; observámos 331 a 750.
   - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem: a queda do `a05` (366–378 s de evento) caiu inteira dentro da paragem (~216 a ~440 s de evento) e foi escrita de seguida depois do `start` (prova em `evidence/E2/a05_queda.txt`, revisão do #36).
 - **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
+- **Atualização (2026-12-02, enunciado de 24/11):** a hipótese, a observação e a conclusão passaram para um ficheiro curto, `evidence/E2.md` (`git mv` de `E2_stop_influx.md`, por isso o histórico, incluindo o commit da hipótese `c680085`, mantém-se; a hipótese ficou palavra a palavra). A E2b é uma secção curta do `E2.md`; o detalhe continua em `E2b_max_undelivered.md`.
 
 ### #16 — E2b (corrida como E4): o `max_undelivered_messages` visto por dentro do Telegraf
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10 · **PR/Issue:** #16
@@ -367,6 +380,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada:** o `verify` deu as mesmas linhas nas duas vezes (K1–K4, I1–I3, A1–A3 `[PASS]`, exit 0).
   - **H4 confirmada, com os valores exatos do modelo:** webhook 5 → 9. Os `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0" (6.ª e 16.ª leituras da queda), porque o contador continuou do 4 deixado pela cópia 1; os `hs_advisory` repetiram-se iguais; o `signal_lost` não repetiu.
 - **Consequência para o relatório:** D9 ganha a prova de que uma carga repetida não cria linhas (nem no leaderboard, porque o motor deduplica antes). D11 ganha a prova de que os alarmes não são idempotentes e de que os contadores ficam em memória entre escritas. Limitações: uma carga repetida duplica os alertas sobre dados em bruto; o comportamento dos contadores num reinício do InfluxDB continua por confirmar.
+- **Atualização (2026-12-02, enunciado de 24/11):** o ficheiro passou a `evidence/E4.md` (`git mv` de `E4_heat_twice.md`; hipótese palavra a palavra, commit `8b28c0b`), mais curto, com uma nota de que a deduplicação das janelas é do D3 (revisão do #41).
 
 ### #20 — Checkpoint D: arranque limpo numa cópia como o zip, e versões registadas
 - **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 (e D11) · **PR/Issue:** #11
@@ -397,5 +411,13 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 ### #22 — (reservado: E3, Emerson, issue #14)
 - *Por preencher no PR da E3.*
 
-### #23 — (reservado: corte do relatório para 8 páginas, ambos, issue #18)
-- *Por preencher no PR do corte.*
+### #23 — Relatório em 8 páginas: cada DDR com ¼ de página
+- **Data:** 2026-12-02 · **Quem:** Gonçalo (os seus DDR; o Emerson corta os dele no PR do D6) · **DDR:** todos · **PR/Issue:** #18
+- **Decisão:**
+  1. Cada entrada do DDR fica com cerca de ¼ de página (~160–200 palavras com 10 pt e margens de 2 cm), como pede a secção 5 do enunciado ("one entry of 1/4 a page"): a escolha, uma linha de alternativas, o argumento central com uma fonte do `refs.bib` e uma linha de evidência com números e ficheiros.
+  2. Cada entrada responde explicitamente à pergunta da tabela da secção 5.
+  3. O detalhe (contas, cenários, observações, histórico das revisões) fica no `DECISIONS.md` e em `evidence/`, que o relatório cita; não se perde nada.
+  4. Primeiro passo (este PR): D1, D2 e D7 escritos de raiz; D8, D9, D10, D11 e D13 cortados; o índice de evidências corrigido (a primeira coluna era `l` e não partia linhas, por isso a coluna das descrições ficava sem largura e a tabela saía depois da bibliografia, cortada).
+- **Alternativas:** manter os DDR longos e cortar as experiências ou o índice (são entregáveis pedidos); letra menor ou margens mais estreitas (contorna a regra sem a cumprir).
+- **Porquê:** com os DDR longos o relatório tinha 9 páginas e ainda faltavam a introdução, o diagrama, as Limitações, a E1 e a E3. Com ¼ de página por DDR, os 13 ocupam ~3,3 páginas e o resto cabe nas 8.
+- **Evidência:** o relatório compila com 7 páginas neste ramo, sem avisos de tabela; o índice aparece completo na secção 5. Os meus DDR ocupam entre ¼ e ⅓ de página cada (medido no PDF).

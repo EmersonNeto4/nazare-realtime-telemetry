@@ -1,0 +1,55 @@
+00:54:58  # D2 and D7 (issue #18): topics as created by kafka-init, and what compaction keeps after a heat
+00:54:58  $ docker compose down -v ; docker compose up -d --build
+00:55:25  kafka data dir: /bitnami/kafka/data
+
+$ docker compose exec -T kafka kafka-topics.sh --bootstrap-server kafka:9092 --describe   (D2: partitions; D7: configs)
+Topic: nazare.platform.metrics	TopicId: gXsQLK1YROm2YahzltvYEw	PartitionCount: 1	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+Topic: nazare.buoy.conditions	TopicId: kG4EcCzsSjaa9b8hpnNOag	PartitionCount: 1	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+Topic: nazare.telemetry.late	TopicId: dAgn3bUSR7G0LQe6AKDoLg	PartitionCount: 1	ReplicationFactor: 1	Configs: cleanup.policy=compact,segment.bytes=1073741824,min.cleanable.dirty.ratio=0.01,segment.ms=60000
+Topic: nazare.athlete.telemetry	TopicId: JctRM8eUQO2ahYKaq5Vnzw	PartitionCount: 4	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+Topic: nazare.ride.events	TopicId: c9x4U3ZdQZyMzLeeFUEA8Q	PartitionCount: 2	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+Topic: nazare.metrics.window	TopicId: _uKfeP7zQfKRGQV62_nlOA	PartitionCount: 4	ReplicationFactor: 1	Configs: cleanup.policy=compact,segment.bytes=1073741824,min.cleanable.dirty.ratio=0.01,segment.ms=60000
+Topic: nazare.heat.control	TopicId: zJpcaVgfTvScfZ-EWVeIIA	PartitionCount: 1	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+Topic: nazare.leaderboard	TopicId: ApWV228JSWifVQ2dAQB00w	PartitionCount: 1	ReplicationFactor: 1	Configs: cleanup.policy=compact,segment.bytes=1073741824,min.cleanable.dirty.ratio=0.01,segment.ms=60000
+
+00:55:27  $ docker compose --profile run run --rm simulator --seed 11 --heat-minutes 10 --speedup 4
+done: 9713 messages sent
+00:59:03  == right after the heat (+20 s)
+  topic                     end_offsets  records_present  distinct_keys segments_per_partition
+  nazare.metrics.window             160              160            160 2 2 2 2 
+  nazare.telemetry.late              43               43             43 2 
+  nazare.leaderboard                 74                9              8 2 
+  segment files of nazare.leaderboard-0:
+    1073 /bitnami/kafka/data/nazare.leaderboard-0/00000000000000000000.log
+    164 /bitnami/kafka/data/nazare.leaderboard-0/00000000000000000073.log
+00:59:42  waiting 150 s: segment.ms is 60 s, the cleaner backs off 15 s; no message arrives after the heat
+01:02:12  == after waiting (+170 s)
+  topic                     end_offsets  records_present  distinct_keys segments_per_partition
+  nazare.metrics.window             160              160            160 2 2 2 2 
+  nazare.telemetry.late              43               43             43 2 
+  nazare.leaderboard                 74                9              8 2 
+  segment files of nazare.leaderboard-0:
+    1073 /bitnami/kafka/data/nazare.leaderboard-0/00000000000000000000.log
+    164 /bitnami/kafka/data/nazare.leaderboard-0/00000000000000000073.log
+
+  leaderboard: every record still present, in order (key | value)
+a06 | {"heat_id":"H1","athlete_id":"a06","rank":8,"total_x10":39,"best_x10":39,"rides_counted":1}
+a01 | {"heat_id":"H1","athlete_id":"a01","rank":5,"total_x10":105,"best_x10":74,"rides_counted":2}
+a07 | {"heat_id":"H1","athlete_id":"a07","rank":6,"total_x10":85,"best_x10":47,"rides_counted":2}
+a03 | {"heat_id":"H1","athlete_id":"a03","rank":1,"total_x10":168,"best_x10":90,"rides_counted":2}
+a04 | {"heat_id":"H1","athlete_id":"a04","rank":2,"total_x10":161,"best_x10":95,"rides_counted":2}
+a05 | {"heat_id":"H1","athlete_id":"a05","rank":3,"total_x10":150,"best_x10":80,"rides_counted":2}
+a02 | {"heat_id":"H1","athlete_id":"a02","rank":4,"total_x10":150,"best_x10":75,"rides_counted":2}
+a08 | {"heat_id":"H1","athlete_id":"a08","rank":7,"total_x10":83,"best_x10":45,"rides_counted":2}
+a06 | {"heat_id":"H1","athlete_id":"a06","rank":8,"total_x10":65,"best_x10":39,"rides_counted":2}
+01:02:51  $ docker compose down -v
+01:03:01  end
+
+# Reading (written after the run):
+# - D2: partitions as in section 4 of the handout: telemetry 4, metrics.window 4, ride.events 2, the rest 1.
+# - D7: leaderboard 74 offsets but only 9 records present for 8 keys. The closed segment (offsets 0-72) was compacted
+#   during the heat (it rolled after segment.ms = 60 s and the cleaner ran): one record per key. The active segment
+#   (from offset 73) is never compacted: it holds a second, newer value of a06, so a reader from the beginning sees
+#   a06 twice and must keep the last one (as verify does). Nothing changed after 150 s more: with no new message the
+#   active segment never rolls. metrics.window and telemetry.late hold one record per key because each key is
+#   published only once; there compaction only matters for a replay.
