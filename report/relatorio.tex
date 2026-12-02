@@ -181,15 +181,20 @@ estão em \code{evidence/D\_images.txt}.
   {Por cada partição de relógio (4 de telemetria e a da boia) guarda-se o maior \code{ts} visto. A watermark é o
     \emph{mínimo} desses valores sobre as partições ativas e nunca recua. Uma partição ativa ainda sem leituras
     segura o relógio. Uma partição em dia com o log e calada há 2\,s fica \emph{idle} e deixa de contar (decide-o o
-    \code{main.py}). Com todas idle, o relógio fica onde está. As notas e o controlo não contam para o relógio.}
+    \code{main.py}). Com todas idle, ninguém tem nada por entregar e o relógio vai até ao maior \code{ts} visto. As
+    notas e o controlo não contam para o relógio. Uma partição de telemetria que se adiante mais de 5\,s à mais
+    atrasada espera por ela: as suas leituras ficam numa fila e são tratadas pela ordem do relógio.}
   {(i) o máximo; (ii) uma watermark por atleta; (iii) o mínimo sem a regra de idle; (iv) só a telemetria, sem a boia.}
   {O Kafka só ordena dentro de uma partição, por isso o progresso mede-se por partição. O mínimo é a única
-    afirmação verdadeira para todas: ``nenhuma vai voltar a entregar algo anterior a $t$'', a low watermark do
+    afirmação verdadeira para todas: ``todas já chegaram pelo menos a $t$'', a low watermark do
     MillWheel \cite{akidau2013millwheel,li2008outoforder}. Depois de um restart, o atraso acumulado é lido em lotes
     grandes. Com (i), uma partição 60\,s adiantada fecharia janelas cujas leituras ainda estão por ler noutras
     partições, que passariam a \code{late}, e o resultado dependeria do crash. Pela mesma razão, uma partição ainda
     sem leituras não pode ser ignorada. O mínimo pode atrasar-se, mas nunca se adianta: uma partição só sai do
-    cálculo quando já não tem nada por entregar. O custo é a watermark ficar uns segundos atrás do relógio ideal.
+    cálculo quando já não tem nada por entregar. O atraso, porém, também tem um preço: se for grande, uma leitura que
+    devia ser \code{late} ainda encontra a janela aberta. Acontecia depois de um restart, porque o cliente do Kafka
+    entrega o atraso acumulado uma partição de cada vez, e é para isso que serve a espera: limita o atraso a 5\,s,
+    menos do que os 10\,s que separam qualquer \code{late} do fecho da sua janela.
     Sem (iii), o único atleta de uma partição calado 45\,s prenderia o relógio e todas as janelas e alarmes
     durante 45\,s (o simulador põe o atleta silencioso numa partição com outro). Em (iv), no fim da heat os atletas
     param, a telemetria fica idle e a última janela, que fecha a $\mathit{fim}+20$\,s, nunca seria publicada.
@@ -198,8 +203,11 @@ estão em \code{evidence/D\_images.txt}.
   {8 testes em \code{tests/test\_engine\_extra.py} (um por regra); \code{test\_crash\_and\_replay}, também com
     \code{replay\_jitter\_ms = 60\,000}; \code{check\_other\_seeds.py} em 7 seeds $\times$ 4 variantes
     (\code{evidence/V2\_engine.txt}). Ignorar as partições ainda sem leituras faz falhar o
-    \code{test\_crash\_and\_replay} (perdem-se janelas). Na plataforma, seed 2026: $9462 + 48 = 9510$ e 0 janelas
-    abertas no fim. \todo{K3 do verify depois da \#9}}
+    \code{test\_crash\_and\_replay} (perdem-se janelas). Sem a espera falha o \code{tests/test\_catch\_up.py}, que lê
+    o atraso partição a partição, como o cliente real. Na plataforma, K3 \code{[PASS]}: seed 2026 sem crash, 52
+    \code{late} em 52; seed 5 com o motor morto 54\,s, 24 em 24 (sem a espera, num ensaio com 58\,s, só 15).
+    Limite: se o motor só voltar depois do fim da heat, as leituras atrasadas da última janela podem contar, porque
+    as mensagens não trazem a hora de entrega.}
 
 \ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
   {Para cada \code{ride\_id} guarda-se apenas a maior versão vista, segundo a ordem total
@@ -224,7 +232,7 @@ estão em \code{evidence/D\_images.txt}.
 
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
   {O motor faz o flush das saídas (\code{acks=all}) e só depois o commit. O offset commitado é o low-water: o menor
-    offset ainda preso numa janela aberta. Os duplicados são neutralizados pela idempotência de cada etapa. Há um
+    offset ainda preso numa janela aberta ou à espera da sua vez (D4). Os duplicados são neutralizados pela idempotência de cada etapa. Há um
     só motor por consumer group. O \code{telegraf-edge} também é at-least-once (\code{required\_acks = -1}).}
   {(i) transações Kafka (exactly-once); (ii) at-most-once (commit antes de processar); (iii) commitar o offset lido.}
   {O duplicado nasce num crash entre o flush e o commit: as saídas já estão no Kafka, mas os offsets não, e a

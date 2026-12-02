@@ -5,9 +5,12 @@ in-memory broker. Do not import Kafka here.
 """
 from __future__ import annotations
 
+from collections import deque
+
 from core import Leaderboard, WindowAggregator
 
 T_TELEMETRY, T_BUOY, T_RIDE, T_CONTROL = "telemetry", "buoy", "ride", "control"
+MAX_DRIFT_MS = 5_000       # how far (event time) a telemetry partition may run ahead of the slowest one (DDR D4)
 
 
 class Engine:
@@ -18,7 +21,9 @@ class Engine:
         self.win = WindowAggregator(window_ms, lateness_ms)
         self.lb = Leaderboard(best_n)
         self.heat_id = None
-        self.max_ts = {}           # (kind, partition) -> largest event time seen there; None = nothing read yet
+        self.max_ts = {}           # (kind, partition) -> largest event time PROCESSED there; None = nothing yet
+        self.read_ts = {}          # (kind, partition) -> largest event time READ there, waiting records included
+        self.waiting = {}          # (kind, partition) -> telemetry read but not processed yet: deque of (offset, value)
         self.idle = set()          # (kind, partition) of the clock partitions that are idle right now
         self.published = []        # last standings published, so that only the changed rows are sent again
 
@@ -27,13 +32,26 @@ class Engine:
         """Register an input partition that contributes to the watermark (called by main.py / the harness for
         every telemetry and buoy partition before the first record is handled)."""
         self.max_ts.setdefault((kind, partition), None)
+        self.read_ts.setdefault((kind, partition), None)
+
+    @staticmethod
+    def _later(current, ts):
+        return ts if current is None else max(current, ts)
+
+    def _clock(self, src: tuple):
+        """Event time reached by one partition, counting the first record that is waiting there (if any)."""
+        q = self.waiting.get(src)
+        return self._later(self.max_ts[src], q[0][1]["ts"]) if q else self.max_ts[src]
 
     def _watermark(self):
         """The minimum, over the active (not idle) sources, of the largest event time seen in each; None if the
-        clock cannot move yet."""
-        t =[self.max_ts[k] for k in self.max_ts if k not in self.idle]
+        clock cannot move yet. When every source is idle nobody has anything left to deliver, so the clock may go to
+        the largest event time seen: otherwise, if the buoy went idle before the telemetry, the last windows of a
+        heat would never close."""
+        # a partition with records still waiting is not finished, even if main.py has already called it idle
+        t = [self._clock(k) for k in self.max_ts if k not in self.idle or self.waiting.get(k)]
         if not t:
-            return None
+            return max((x for x in self.max_ts.values() if x is not None), default=None)
         if any(x is None for x in t):
             return None
         return min(t)
@@ -53,7 +71,38 @@ class Engine:
             self.idle.add((kind, partition))
         else:
             self.idle.discard((kind, partition))
-        return self._advance()
+        return self._release() + self._advance()
+
+    def _release(self, everything: bool = False) -> list[tuple]:
+        """Process the waiting telemetry, in clock order, up to MAX_DRIFT_MS ahead of the slowest active partition.
+
+        After a restart the Kafka client hands over the backlog one partition after the other. If each record were
+        processed as it is read, the partitions not read yet would hold the watermark back while a late reading of
+        the first one arrives, and it would be counted ('ok') instead of 'late'. A partition that runs ahead
+        therefore waits for the others, and the verdicts are the ones of an uninterrupted run (DDR D4)."""
+        active = [ts for src, ts in self.read_ts.items() if src not in self.idle]
+        if not everything and any(ts is None for ts in active):
+            return []                              # an active partition has not been read yet: nobody may run ahead
+        limit = min(active) + MAX_DRIFT_MS if active and not everything else None
+        out = []
+        while True:
+            heads = [(self._clock(src), src) for src, q in self.waiting.items() if q]
+            if not heads:
+                return out
+            clock, src = min(heads)                # the partition whose clock is furthest behind goes first
+            if limit is not None and clock > limit:
+                return out
+            out += self._telemetry(src, *self.waiting[src][0])
+            self.waiting[src].popleft()            # only now: until here its partition counts for the watermark
+
+    def _telemetry(self, src: tuple, offset: int, v: dict) -> list[tuple]:
+        """One telemetry record, in its turn: move the clock, ask for the verdict, publish what closed."""
+        self.max_ts[src] = self._later(self.max_ts[src], v["ts"])
+        verdict = self.win.add(v["athlete_id"], v["ts"], v["speed_kmh"], v["hr_bpm"], v["accel_g"],
+                               src=(src[1], offset))
+        self.stats[verdict] += 1
+        out = [self._late_out(v)] if verdict == "late" else []
+        return out + self._advance()
 
     def restore_window(self, value: dict) -> None:
         """Called at start-up once per record found on the windows topic."""
@@ -76,9 +125,16 @@ class Engine:
         if self.heat_id is None and "heat_id" in v:
             self.heat_id = v["heat_id"]
 
+        src = (kind, partition)
         if kind in (T_TELEMETRY, T_BUOY):      # only the clock partitions (add_source) move the watermark
-            cur = self.max_ts.get((kind, partition))
-            self.max_ts[(kind, partition)] = v["ts"] if cur is None else max(cur, v["ts"])
+            self.add_source(kind, partition)   # no effect if main.py has already registered it
+            self.read_ts[src] = self._later(self.read_ts[src], v["ts"])
+        if kind == T_TELEMETRY:                # it waits for its turn: _release() processes it now or later
+            self.waiting.setdefault(src, deque()).append((offset, v))
+            return self._release()
+        if kind == T_BUOY:                     # only a clock: it may run ahead, the minimum ignores it
+            self.max_ts[src] = self.read_ts[src]
+            return self._release() + self._advance()
 
         if kind == T_CONTROL and v.get("event") == "heat_start":
             self.heat_id = v["heat_id"]
@@ -87,12 +143,6 @@ class Engine:
             self.win.empty_until = v["heat_end_ts"]
             self.lb.register(v["athletes"])
             out = self._leaderboard_out()
-        elif kind == T_TELEMETRY:
-            verdict = self.win.add(v["athlete_id"], v["ts"], v["speed_kmh"], v["hr_bpm"], v["accel_g"], src=(partition, offset))
-            self.stats[verdict] += 1
-            out = []
-            if verdict == "late":
-                out.append(self._late_out(v))
         elif kind == T_RIDE:
             valid = v["status"] != "void"
             changed = self.lb.apply_score(v["ride_id"], v["athlete_id"], v["rev"], v["score_x10"], v["ts"], valid)
@@ -109,11 +159,16 @@ class Engine:
 
     def drain(self) -> list[tuple]:
         """Close everything. Only used by offline runs that reach the end of the input."""
-        return self._windows_out(self.win.pop_closed(flush=True))
+        return self._release(everything=True) + self._windows_out(self.win.pop_closed(flush=True))
 
     def commit_offsets(self, next_offsets: dict) -> dict:
-        """Offsets that may be committed: never past a record that still belongs to an open window (low-water)."""
-        return self.win.low_water(next_offsets)
+        """Offsets that may be committed: never past a record that still belongs to an open window (low-water), nor
+        past one that is still waiting for its turn: both exist only in memory."""
+        low = self.win.low_water(next_offsets)
+        for (_kind, p), q in self.waiting.items():
+            if q and p in low:
+                low[p] = min(low[p], q[0][0])
+        return low
 
     # ---- output records (section 4.3); every key and value is deterministic -----------------------------------
     def _windows_out(self, rows: list[dict]) -> list[tuple]:
