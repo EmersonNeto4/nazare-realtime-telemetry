@@ -186,7 +186,8 @@ O `alarms-init` é o único serviço que precisa da internet: o Processing Engin
 4. **`hr_critical`:** conta por atleta *e* fase (D11), e não sabemos o que acontece aos contadores do plugin num reinício do InfluxDB (a E2 não o pôde observar).
 5. **Segurança:** o Kafka aceita qualquer cliente em PLAINTEXT, e o token chega aos serviços numa variável de ambiente.
 6. **Reprodutibilidade futura:** as imagens são referidas por tag e os plugins `gh:` e os pacotes não têm versão fixa (registámos o que usámos).
-7. **Classificação durante um replay:** depois de um restart, o motor volta a publicar a história do leaderboard, e enquanto isso o Grafana mostra uma classificação antiga (a confirmar na E1).
+7. **Motor que só volta depois do fim da heat:** as mensagens não trazem a hora de entrega, por isso, se o motor recuperar só depois de a bateria acabar, as leituras atrasadas da última janela podem contar como `ok` em vez de `late` (D4). Se voltar durante a bateria, o resultado é o de uma bateria sem crash (E1).
+8. **Classificação durante um replay:** depois de um restart, o motor volta a publicar a história do leaderboard, e enquanto isso o Grafana mostra uma classificação antiga (a confirmar na E1).
 
 ## Organização do repositório
 
