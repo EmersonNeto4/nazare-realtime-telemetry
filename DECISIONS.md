@@ -172,6 +172,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - simulador (seed 2026, 5 min): `athlete_telemetry` = 4710; `ride_score` = 24 linhas para 30 mensagens (24 pares `(ride_id, ts)`); tipos Int64/Utf8/Float64 conforme o contrato;
   - `SHOW TABLES`: 5 tabelas `internal_*` (V6.3);
   - mensagens sintéticas (heat `HTEST`): janela cheia + vazia → 2 linhas (a vazia só com `count`); late duplicado → 1 linha; duas atualizações do leaderboard → 2 linhas com timestamps em ns (41 µs de diferença), a última com `pos=1`.
+- **Atualização (2026-12-02, revisão do #45): o porquê de um group por input estava errado.** Num group partilhado, cada input só recebe partições dos tópicos que subscreve, por isso nunca receberia mensagens de um tópico que não espera. O problema real é outro: os inputs ficam acoplados (a entrada, saída ou falha de um provoca um rebalance que para todos), e dois inputs do mesmo tópico dividiriam as partições, ficando cada um só com parte dos dados. Corrigidos também o D10 e o comentário do `ingest.conf`.
 - **Atualização (2026-12-02):** o professor confirmou que são só 5 inputs novos (7 no total). O "six more inputs" do enunciado é um lapso, e o `nazare.heat.control` não é ingerido no InfluxDB.
 
 ### #12 — Alarmes: três triggers data-write do threshold_deadman_checks
