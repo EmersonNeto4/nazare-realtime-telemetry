@@ -22,6 +22,8 @@
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta}
 
 \graphicspath{{../figures/}{../evidence/}}
 \setlist{nosep}
@@ -42,7 +44,7 @@
 
 \title{Telemetria em tempo real para uma competição de ondas gigantes na Nazaré\\
   \large Sistemas de Informação na Cloud --- Trabalho Prático 2026/27}
-\author{Emerson Neto (n.º \todo{número}) \and Gonçalo \todo{apelido} (n.º \todo{número})}
+\author{Emerson Neto (n.º 2023108722) \and Gonçalo Bento (n.º 2024208164)}
 \date{Dezembro de 2026}
 
 \begin{document}
@@ -51,24 +53,75 @@
 % -------------------------------------------------------------------------------------
 \section{Introdução}
 \resp{ambos}
-\todo{3--5 frases: o problema (três fontes de dados, três vistas, rede imperfeita, falhas de componentes),
-o que construímos e como está organizado o relatório. Os valores são sintéticos (secção 2 do enunciado).}
+Numa bateria de ondas gigantes na Nazaré chegam três fontes de dados: a telemetria de oito atletas a 2\,Hz,
+uma boia a cada 5\,s e as notas dos juízes, que podem ser revistas ou anuladas. A rede atrasa e duplica mensagens, um dispositivo pode ficar 45\,s sem sinal, e
+qualquer componente pode falhar a meio. Construímos uma plataforma que transforma estes dados em três
+vistas: uma classificação ao vivo, estatísticas por janelas de 30\,s e alarmes de segurança, e que se levanta
+com um só comando. A secção~\ref{sec:arq} descreve a arquitetura; o DDR justifica as 13 decisões principais, cada
+uma com uma fonte e evidência; seguem-se as experiências de resiliência, o índice de evidências e as limitações.
+Todos os valores são sintéticos (secção~2 do enunciado).
 
 % -------------------------------------------------------------------------------------
-\section{Arquitetura da solução}
+\section{Arquitetura da solução}\label{sec:arq}
 \resp{Gonçalo}
 
 \begin{figure}[h]
-  \centering
-  \includegraphics[width=0.85\linewidth]{fig1_architecture.png}
-  \caption{Arquitetura final: contentores, zonas de rede (field, stream, storage) e fluxo de dados.
-    \todo{substituir pelo diagrama da NOSSA implementação final}}
-  \label{fig:arch}
+\centering\footnotesize
+\begin{tikzpicture}[
+  svc/.style={draw, rounded corners=2pt, fill=white, align=center, inner sep=3pt, minimum height=7mm},
+  job/.style={svc, dashed},
+  flow/.style={-{Stealth[length=2mm]}, semithick},
+  aux/.style={-{Stealth[length=2mm]}, dashed},
+  zone/.style={draw, rounded corners=4pt, fill=#1, inner sep=6pt},
+  lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}]
+  % field
+  \node[svc] (sim) at (0.9,2.9) {simulator};
+  \node[job] (probe) at (0.9,0.9) {probe};
+  % the two bridges
+  \node[svc, minimum height=33mm, text width=12mm] (kafka) at (3.4,1.9) {\textbf{kafka}\\8 tópicos\\{\scriptsize :9094}};
+  \node[svc, minimum height=33mm, text width=14mm] (ing) at (10.5,1.9) {\textbf{telegraf-}\\\textbf{ingest}\\{\scriptsize 7 inputs}};
+  % stream
+  \node[svc] (eng) at (8.25,3.2) {\textbf{scoring-engine}};
+  \node[svc] (edge) at (8.25,2.0) {telegraf-edge};
+  \node[job] (kinit) at (8.25,0.45) {kafka-init};
+  % storage
+  \node[svc] (influx) at (13.0,1.9) {\textbf{influxdb3-core}\\{\scriptsize :8181}\\{\scriptsize triggers}};
+  \node[svc] (graf) at (15.9,3.3) {grafana {\scriptsize :3000}};
+  \node[svc] (expl) at (15.9,2.2) {explorer {\scriptsize :8888}};
+  \node[svc] (hook) at (15.9,1.1) {webhook};
+  \node[job] (iinit) at (13.0,0.15) {influxdb3-init, alarms-init};
+  % zones
+  \begin{scope}[on background layer]
+    \node[zone=red!6, fit=(sim)(probe)(kafka.west), label={[font=\scriptsize\bfseries]above:field (internal)}] {};
+    \node[zone=blue!6, fit=(kafka)(eng)(edge)(kinit)(ing.west), label={[font=\scriptsize\bfseries]above:stream}] {};
+    \node[zone=green!7, fit=(ing.east)(influx)(graf)(hook)(iinit), label={[font=\scriptsize\bfseries]above:storage}] {};
+  \end{scope}
+  % flows
+  \draw[flow] (sim) -- node[lbl, above] {entrada} (sim -| kafka.west);
+  \draw[aux] (probe) -- (probe -| kafka.west);
+  \draw[flow] ([yshift=2.5mm]kafka.east |- eng) -- node[lbl, above] {telemetria, boia, notas, controlo} ([yshift=2.5mm]eng.west);
+  \draw[flow] ([yshift=-2.5mm]eng.west) -- node[lbl, below] {janelas, late, leaderboard} ([yshift=-2.5mm]kafka.east |- eng);
+  \draw[flow] (edge) -- node[lbl, above] {platform.metrics} (edge -| kafka.east);
+  \draw[aux] (kinit) -- (kinit -| kafka.east);
+  \draw[flow] ([yshift=-8mm]kafka.east) -- node[lbl, above, pos=0.72] {7 tópicos} ([yshift=-8mm]ing.west);
+  \draw[flow] (ing) -- node[lbl, above] {escrita} (influx);
+  \draw[flow] (influx) -- node[lbl, above, sloped] {SQL} (graf.west);
+  \draw[flow] (influx) -- (expl.west);
+  \draw[flow] (influx) -- node[lbl, below, sloped] {alertas} (hook.west);
+  \draw[aux] (iinit) -- (influx);
+\end{tikzpicture}
+\caption{Arquitetura entregue: três zonas de rede, com o \code{kafka} e o \code{telegraf-ingest} como únicas pontes entre os serviços da plataforma. Tracejado: jobs de set-up e o probe. As portas são as publicadas no anfitrião.}
+\label{fig:arch}
 \end{figure}
 
-\todo{Parágrafo curto: zonas de rede e que serviço está em cada uma (detalhe em D8); os 8 tópicos;
-o scoring engine entre Kafka e InfluxDB; telegraf-ingest/edge; jobs de set-up (kafka-init, influxdb3-init, alarms-init);
-Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente usadas (digests em \code{evidence/}).}
+O simulador, na zona \code{field}, só alcança o broker. O motor lê a telemetria, a boia, as notas e o controlo e
+publica três tópicos derivados (janelas, late e leaderboard), sem nunca falar com o InfluxDB. O
+\code{telegraf-ingest} é a única ponte para a \code{storage}: consome sete tópicos e escreve as seis medições do
+contrato e as métricas da plataforma, que o \code{telegraf-edge} publica no Kafka. No InfluxDB, quatro triggers
+(o \code{notifier} e três alarmes) enviam os alertas ao webhook, e o Grafana mostra o dashboard provisionado a
+partir de ficheiros. Os jobs \code{kafka-init}, \code{influxdb3-init} e \code{alarms-init} criam tópicos, base de
+dados, tabelas e triggers em cada \code{up}. As zonas são justificadas em D8; as versões efetivamente usadas
+estão em \code{evidence/D\_images.txt}.
 
 % -------------------------------------------------------------------------------------
 \section{Design Decision Register}
@@ -373,11 +426,17 @@ Ficheiros em \code{evidence/} & O que provam \\
 % -------------------------------------------------------------------------------------
 \section{Limitações}
 \resp{ambos}
-\todo{O que a plataforma NÃO garante: Kafka num só nó (sem replicação); exactly-once só ``efetivo'' (idempotência);
-leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir (E4: uma carga repetida
-duplica os alertas sobre dados em bruto); contadores do plugin num reinício do InfluxDB por confirmar (E2); \code{hr\_critical} conta por
-atleta e fase e pela ordem de chegada (desvio à especificação, D11); segurança (PLAINTEXT, token no ambiente);
-watermark depende de relógios dos dispositivos; \ldots}
+A plataforma \emph{não} garante: \textbf{(i)} disponibilidade, porque o Kafka corre num só nó sem replicação e
+um disco perdido perde o log; \textbf{(ii)} exactly-once, apenas um efeito equivalente nos resultados (D6, D9):
+os alarmes não são idempotentes, e uma carga repetida ou um replay voltam a alertar (E4); \textbf{(iii)} que uma leitura conte na sua janela se chegar depois de a janela fechar (fim da janela + 20\,s de
+tolerância, D3): vai para o late, e a watermark confia no
+relógio dos dispositivos; \textbf{(iv)} o \code{hr\_critical} exatamente como pedido: conta por atleta \emph{e}
+fase (D11), e não sabemos o que acontece aos contadores do plugin num reinício do InfluxDB (E2 não o pôde
+observar); \textbf{(v)} segurança: o Kafka aceita qualquer cliente em PLAINTEXT, e o token chega aos serviços
+numa variável de ambiente; \textbf{(vi)} um arranque idêntico daqui a uns meses: as imagens são referidas por tag
+e os plugins \code{gh:} e os pacotes não têm versão fixa (registámos o que usámos); \textbf{(vii)} uma
+classificação sempre atual no Grafana: durante um replay do motor o leaderboard volta a percorrer a história
+\todo{confirmar na E1}.
 
 % -------------------------------------------------------------------------------------
 \bibliographystyle{plain}
