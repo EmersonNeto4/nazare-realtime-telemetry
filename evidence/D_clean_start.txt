@@ -59,7 +59,7 @@ done: 9713 messages sent
 [PASS] A3  sea-state alert
 [PASS] G1  dashboard found: True, 4 panels, 4 with a query
 20:51:13  exit code: 0
-20:51:13  webhook: 7 lines with a message (V6_webhook.txt)
+20:51:13  webhook: 5 alerts (V6_webhook.txt)   [line corrected after the review of #42: the script counted 7 lines with "message", 5 alerts + 2 from the example payload]
 20:51:14  platform metrics: 11 tables in iox (V6_platform_metrics.txt)
 20:51:15  images and versions: D_images.txt
 20:51:15  PAUSE: screenshot of the dashboard with data

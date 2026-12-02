@@ -363,12 +363,13 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     porque com \code{--speedup} o simulador gera tempos de evento no futuro: uma bateria de $H$ minutos a $\times$4
     acaba com a última leitura $\frac{3}{4}H$ à frente do relógio (7,5\,min com $H=10$; 15\,min com $H=20$, que pede
     alargar o intervalo no seletor do Grafana).
-    Cada escolha cobre um risco: imagens fixas e registadas por digest impedem que um \code{pull} mude o
-    comportamento; o token fora do repositório, e só em quem o usa, limita a exposição; jobs idempotentes e o
+    Cada escolha cobre um risco: versões fixas (secção 3.1) e os digests registados dão rastreabilidade (sabemos
+    o que correu e detetamos se um \code{pull} mudou alguma coisa); o token fora do repositório, e só em quem o usa, limita a exposição; jobs idempotentes e o
     dashboard em ficheiro fazem do arranque uma função do repositório \cite{merkel2014docker}. O que fosse feito à
     mão (base de dados, triggers, dashboard) perdia-se com \code{down -v} e não se repetiria na defesa, que não dá
-    segunda oportunidade a um passo manual. Ficam dois riscos: os plugins \code{gh:} e os pacotes não estão fixos
-    (registámos as versões e o sha256), e o token chega aos serviços por variável de ambiente (aceitável num
+    segunda oportunidade a um passo manual. Ficam três riscos: as imagens são referidas por tag e não por digest (\code{telegraf:1.40} já resolve para
+    1.40.4; fixar com \code{@sha256} fugia às versões da secção 3.1); os plugins \code{gh:} e os pacotes não estão
+    fixos (registámos as versões e o sha256); e o token chega aos serviços por variável de ambiente (aceitável num
     laboratório; em produção, um gestor de segredos).}
   {Motor sem \code{engine.py} completo: \code{Restarting (1)}, \code{RestartCount} a subir (reinício automático após
     falha). \code{docker compose kill telegraf-ingest}: fica \code{exited (137)} sem reinício; depois de

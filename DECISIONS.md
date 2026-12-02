@@ -386,6 +386,10 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - `evidence/V6_dashboard_clean_start.png`: os 4 painéis com dados sem intervenção (atleta `a07`; a soma dos late events por atleta dá 43, o K3 do `verify`);
   - `evidence/D_images.txt`: imagens `arm64` com digests; `influxdata-plugin-utils==0.5.0`, `requests==2.34.2`, `httpx==0.29.0`, `twilio==9.13.0`; `influxdb3_plugins` em `c95d8c9` (os dois plugins sem alterações desde agosto de 2026).
 - **Consequência:** D13 fica completo (escolha, alternativas, justificação com os riscos, evidência). O relatório passa as 8 páginas: o corte de D9–D11 (#18) é necessário antes da entrega.
+- **Atualização (2026-12-01, revisão do #42):**
+  - D13 dizia que as imagens fixas e os digests *impedem* que um `pull` mude o comportamento. Não impedem: o `compose.yaml` usa tags, que recebem patches (`telegraf:1.40` já resolve para 1.40.4). Os digests dão **rastreabilidade** (sabemos o que correu e detetamos uma mudança). Impedir exigia `imagem@sha256:…`, que não usamos para não fugir às versões da secção 3.1; passa para os riscos que ficam, ao lado dos plugins `gh:` e do token por variável de ambiente.
+  - Webhook: foram **5 alertas** (o `D_clean_start.txt` contava 7 linhas com `"message"`, 2 delas do payload de exemplo); a linha foi corrigida, e o `V6_webhook.txt` fica só com o primeiro payload completo (o segundo estava cortado a meio).
+  - Fica por decidir (opcional, depois do corte do relatório): criar no `influxdb3-init` também os campos e as tabelas `leaderboard` e `late_event`, para o dashboard vazio mostrar "No data" sem aviso. Só com os tipos exatamente iguais aos que o Telegraf escreve, senão as escritas falham.
 
 ### #21 — (reservado: E1, Emerson, issue #13)
 - *Por preencher no PR da E1. Lugar reservado para que os PRs em paralelo não escrevam todos no fim do ficheiro (conflitos no merge).*
