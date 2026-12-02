@@ -276,6 +276,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria. As contas dão o intervalo (revisão do #36): a janela aberta mais antiga começa 20 a 50 s de evento antes da watermark, ou seja 5 a 12,5 s reais a ×4, e a ~62–64 msg/s ~310 a ~800 mensagens; observámos 331 a 750.
   - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem: a queda do `a05` (366–378 s de evento) caiu inteira dentro da paragem (~216 a ~440 s de evento) e foi escrita de seguida depois do `start` (prova em `evidence/E2/a05_queda.txt`, revisão do #36).
 - **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
+- **Atualização (2026-12-02, enunciado de 24/11):** a hipótese, a observação e a conclusão passaram para um ficheiro curto, `evidence/E2.md` (`git mv` de `E2_stop_influx.md`, por isso o histórico, incluindo o commit da hipótese `c680085`, mantém-se; a hipótese ficou palavra a palavra). A E2b é uma secção curta do `E2.md`; o detalhe continua em `E2b_max_undelivered.md`.
 
 ### #16 — E2b (corrida como E4): o `max_undelivered_messages` visto por dentro do Telegraf
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10 · **PR/Issue:** #16
@@ -369,6 +370,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada:** o `verify` deu as mesmas linhas nas duas vezes (K1–K4, I1–I3, A1–A3 `[PASS]`, exit 0).
   - **H4 confirmada, com os valores exatos do modelo:** webhook 5 → 9. Os `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0" (6.ª e 16.ª leituras da queda), porque o contador continuou do 4 deixado pela cópia 1; os `hs_advisory` repetiram-se iguais; o `signal_lost` não repetiu.
 - **Consequência para o relatório:** D9 ganha a prova de que uma carga repetida não cria linhas (nem no leaderboard, porque o motor deduplica antes). D11 ganha a prova de que os alarmes não são idempotentes e de que os contadores ficam em memória entre escritas. Limitações: uma carga repetida duplica os alertas sobre dados em bruto; o comportamento dos contadores num reinício do InfluxDB continua por confirmar.
+- **Atualização (2026-12-02, enunciado de 24/11):** o ficheiro passou a `evidence/E4.md` (`git mv` de `E4_heat_twice.md`; hipótese palavra a palavra, commit `8b28c0b`), mais curto, com uma nota de que a deduplicação das janelas é do D3 (revisão do #41).
 
 ### #20 — Checkpoint D: arranque limpo numa cópia como o zip, e versões registadas
 - **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 (e D11) · **PR/Issue:** #11
