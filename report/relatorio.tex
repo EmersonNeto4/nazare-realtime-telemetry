@@ -53,8 +53,8 @@
 \section{Introdução}
 \resp{ambos}
 Numa bateria de ondas gigantes na Nazaré chegam três fontes de dados: a telemetria de oito atletas a 2\,Hz,
-uma boia a cada 5\,s e as notas dos juízes, que podem ser revistas ou anuladas. A rede atrasa, duplica e perde
-mensagens, e qualquer componente pode falhar a meio. Construímos uma plataforma que transforma estes dados em três
+uma boia a cada 5\,s e as notas dos juízes, que podem ser revistas ou anuladas. A rede atrasa e duplica mensagens, um dispositivo pode ficar 45\,s sem sinal, e
+qualquer componente pode falhar a meio. Construímos uma plataforma que transforma estes dados em três
 vistas: uma classificação ao vivo, estatísticas por janelas de 30\,s e alarmes de segurança, e que se levanta
 com um só comando. A secção~\ref{sec:arq} descreve a arquitetura; o DDR justifica as 13 decisões principais, cada
 uma com uma fonte e evidência; seguem-se as experiências de resiliência, o índice de evidências e as limitações.
@@ -109,8 +109,7 @@ Todos os valores são sintéticos (secção~2 do enunciado).
   \draw[flow] (influx) -- node[lbl, below, sloped] {alertas} (hook.west);
   \draw[aux] (iinit) -- (influx);
 \end{tikzpicture}
-\caption{Arquitetura entregue: três zonas de rede, com o \code{kafka} e o \code{telegraf-ingest} como únicas
-  pontes. Tracejado: jobs de set-up e o probe. As portas são as publicadas no anfitrião.}
+\caption{Arquitetura entregue: três zonas de rede, com o \code{kafka} e o \code{telegraf-ingest} como únicas pontes entre os serviços da plataforma. Tracejado: jobs de set-up e o probe. As portas são as publicadas no anfitrião.}
 \label{fig:arch}
 \end{figure}
 
@@ -436,8 +435,8 @@ Ficheiro em \code{evidence/} & O que prova \\
 \resp{ambos}
 A plataforma \emph{não} garante: \textbf{(i)} disponibilidade, porque o Kafka corre num só nó sem replicação e
 um disco perdido perde o log; \textbf{(ii)} exactly-once, apenas um efeito equivalente nos resultados (D6, D9):
-os alarmes não são idempotentes, e uma carga repetida ou um replay voltam a alertar (E4); \textbf{(iii)} que uma
-leitura mais atrasada do que a tolerância (20\,s) conte na sua janela: vai para o late, e a watermark confia no
+os alarmes não são idempotentes, e uma carga repetida ou um replay voltam a alertar (E4); \textbf{(iii)} que uma leitura conte na sua janela se chegar depois de a janela fechar (fim da janela + 20\,s de
+tolerância, D3): vai para o late, e a watermark confia no
 relógio dos dispositivos; \textbf{(iv)} o \code{hr\_critical} exatamente como pedido: conta por atleta \emph{e}
 fase (D11), e não sabemos o que acontece aos contadores do plugin num reinício do InfluxDB (E2 não o pôde
 observar); \textbf{(v)} segurança: o Kafka aceita qualquer cliente em PLAINTEXT, e o token chega aos serviços
