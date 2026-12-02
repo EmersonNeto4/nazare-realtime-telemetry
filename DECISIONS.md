@@ -172,6 +172,8 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - simulador (seed 2026, 5 min): `athlete_telemetry` = 4710; `ride_score` = 24 linhas para 30 mensagens (24 pares `(ride_id, ts)`); tipos Int64/Utf8/Float64 conforme o contrato;
   - `SHOW TABLES`: 5 tabelas `internal_*` (V6.3);
   - mensagens sintéticas (heat `HTEST`): janela cheia + vazia → 2 linhas (a vazia só com `count`); late duplicado → 1 linha; duas atualizações do leaderboard → 2 linhas com timestamps em ns (41 µs de diferença), a última com `pos=1`.
+- **Atualização (2026-12-02, revisão do #45): o porquê de um group por input estava errado.** Num group partilhado, cada input só recebe partições dos tópicos que subscreve, por isso nunca receberia mensagens de um tópico que não espera. O problema real é outro: os inputs ficam acoplados (a entrada, saída ou falha de um provoca um rebalance que para todos), e dois inputs do mesmo tópico dividiriam as partições, ficando cada um só com parte dos dados. Corrigidos também o D10 e o comentário do `ingest.conf`.
+- **Atualização (2026-12-02):** o professor confirmou que são só 5 inputs novos (7 no total). O "six more inputs" do enunciado é um lapso, e o `nazare.heat.control` não é ingerido no InfluxDB.
 
 ### #12 — Alarmes: três triggers data-write do threshold_deadman_checks
 - **Data:** 2026-11-28 · **Quem:** Gonçalo · **DDR:** D11 (e D13) · **PR/Issue:** #8
@@ -397,5 +399,13 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 ### #22 — (reservado: E3, Emerson, issue #14)
 - *Por preencher no PR da E3.*
 
-### #23 — (reservado: corte do relatório para 8 páginas, ambos, issue #18)
-- *Por preencher no PR do corte.*
+### #23 — Relatório em 8 páginas: cada DDR com ¼ de página
+- **Data:** 2026-12-02 · **Quem:** Gonçalo (os seus DDR; o Emerson corta os dele no PR do D6) · **DDR:** todos · **PR/Issue:** #18
+- **Decisão:**
+  1. Cada entrada do DDR fica com cerca de ¼ de página (~160–200 palavras com 10 pt e margens de 2 cm), como pede a secção 5 do enunciado ("one entry of 1/4 a page"): a escolha, uma linha de alternativas, o argumento central com uma fonte do `refs.bib` e uma linha de evidência com números e ficheiros.
+  2. Cada entrada responde explicitamente à pergunta da tabela da secção 5.
+  3. O detalhe (contas, cenários, observações, histórico das revisões) fica no `DECISIONS.md` e em `evidence/`, que o relatório cita; não se perde nada.
+  4. Primeiro passo (este PR): D1, D2 e D7 escritos de raiz; D8, D9, D10, D11 e D13 cortados; o índice de evidências corrigido (a primeira coluna era `l` e não partia linhas, por isso a coluna das descrições ficava sem largura e a tabela saía depois da bibliografia, cortada).
+- **Alternativas:** manter os DDR longos e cortar as experiências ou o índice (são entregáveis pedidos); letra menor ou margens mais estreitas (contorna a regra sem a cumprir).
+- **Porquê:** com os DDR longos o relatório tinha 9 páginas e ainda faltavam a introdução, o diagrama, as Limitações, a E1 e a E3. Com ¼ de página por DDR, os 13 ocupam ~3,3 páginas e o resto cabe nas 8.
+- **Evidência:** o relatório compila com 7 páginas neste ramo, sem avisos de tabela; o índice aparece completo na secção 5. Os meus DDR ocupam entre ¼ e ⅓ de página cada (medido no PDF).
