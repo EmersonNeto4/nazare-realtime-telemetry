@@ -187,7 +187,7 @@ time.sleep(60)
 
 end = snapshot("end")
 elog = [x for x in (engine_log().stdout + engine_log().stderr).splitlines()
-        if re.search(r"scoring-engine (restored|started|stats|stopping)|Traceback|Error\b", x)]
+        if re.search(r"scoring-engine (restored|started|stats|stopping)|Traceback|Z [\w.]*(Error|Exception)\b", x)]
 write("E1_engine.log", "\n".join(sorted(elog)) + "\n")
 after = [x for x in sorted(elog) if when(x.split()[0]) >= started]
 restored = next((x for x in after if "restored" in x), "no 'restored' line")
