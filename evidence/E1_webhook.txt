@@ -1,0 +1,5 @@
+2026-12-02T18:14:39.273093206Z   "message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 194.3) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a05:heat_id=H1:phase=wipeout"
+2026-12-02T18:14:39.295784020Z   "message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 192.8) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a05:heat_id=H1:phase=wipeout"
+2026-12-02T18:14:40.922448299Z   "message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.19 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"
+2026-12-02T18:14:44.904057586Z   "message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.09 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"
+2026-12-02T18:15:04.735284889Z   "message": "[ERROR] signal_lost: menos de 20 leituras numa janela de 30 s (count 0) em athlete_window:count:ERROR:athlete_id=a03:heat_id=H1"
