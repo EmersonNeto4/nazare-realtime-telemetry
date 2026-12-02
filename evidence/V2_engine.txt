@@ -1,11 +1,18 @@
-# V2 / Checkpoint B - testes do motor (issue #3)
-# Gerado em 2026-11-28T23:15:54Z, Python 3.11.18, contentor python:3.11-slim (a versão do Dockerfile do motor)
+# V2 / Checkpoint B - testes do motor (issue #3; motor com a espera entre partições, decisão #13, atualização de 2026-12-02)
+# Gerado em 2026-12-02T16:34:49Z, Python 3.11.18, contentor python:3.11-slim (a versão do Dockerfile do motor)
 # Comandos, a partir de scoring_engine/:
 #   python -m unittest discover -s tests -v
 #   python tests/check_other_seeds.py
 #   python tests/check_other_seeds.py --seeds 3,18,1234,555,9
 
 ## python -m unittest discover -s tests -v
+test_backlog_read_one_partition_after_the_other (test_catch_up.CatchUpTests.test_backlog_read_one_partition_after_the_other) ... ok
+test_engine_returns_after_the_heat_and_the_buoy_goes_idle_first (test_catch_up.CatchUpTests.test_engine_returns_after_the_heat_and_the_buoy_goes_idle_first) ... ok
+test_second_crash_in_the_middle_of_the_catch_up (test_catch_up.CatchUpTests.test_second_crash_in_the_middle_of_the_catch_up) ... ok
+test_catch_up_commit_stops_at_the_first_waiting_record (test_catch_up.WaitingTests.test_catch_up_commit_stops_at_the_first_waiting_record) ... ok
+test_catch_up_idle_partitions_release_the_queue (test_catch_up.WaitingTests.test_catch_up_idle_partitions_release_the_queue) ... ok
+test_catch_up_late_reading_is_still_late (test_catch_up.WaitingTests.test_catch_up_late_reading_is_still_late) ... ok
+test_catch_up_small_drift_does_not_wait (test_catch_up.WaitingTests.test_catch_up_small_drift_does_not_wait) ... ok
 test_all_sources_idle_keeps_the_clock (test_engine_extra.EngineExtraTests.test_all_sources_idle_keeps_the_clock) ... ok
 test_buoy_closes_the_last_windows (test_engine_extra.EngineExtraTests.test_buoy_closes_the_last_windows) ... ok
 test_clock_never_moves_back_when_partition_returns (test_engine_extra.EngineExtraTests.test_clock_never_moves_back_when_partition_returns) ... ok
@@ -41,7 +48,7 @@ test_restore_closed_tells_dup_from_late (test_window_extra.WindowExtraTests.test
 test_restored_empty_window_is_not_emitted_again (test_window_extra.WindowExtraTests.test_restored_empty_window_is_not_emitted_again) ... ok
 
 ----------------------------------------------------------------------
-Ran 32 tests in 1.193s
+Ran 39 tests in 3.484s
 
 OK
 

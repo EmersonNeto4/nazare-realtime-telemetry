@@ -87,7 +87,7 @@ class EngineExtraTests(unittest.TestCase):
     def test_all_sources_idle_keeps_the_clock(self):
         eng = engine(("telemetry", 0))
         tel(eng, 0, 0, "a01", T + 10_000)
-        eng.set_idle("telemetry", 0, True)                   # decisão 2b: o mínimo de nada não existe
+        eng.set_idle("telemetry", 0, True)                   # todas idle: fica no maior ts visto
         self.assertEqual(eng.win.watermark, T + 10_000)
 
     def test_buoy_closes_the_last_windows(self):
