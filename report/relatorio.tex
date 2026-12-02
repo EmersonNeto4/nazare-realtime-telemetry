@@ -21,6 +21,7 @@
 \usepackage{enumitem}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
+\usepackage{float}
 
 \graphicspath{{../figures/}{../evidence/}}
 \setlist{nosep}
@@ -251,9 +252,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     confirmado, cada input pára de ler no seu limite e o Kafka guarda o resto; quando volta, retoma do último
     offset confirmado \cite{kreps2011kafka}. O limite protege a memória: a soma (4900) fica muito abaixo do
     \code{metric\_buffer\_\allowbreak limit} (50000), por isso nada é descartado. O lag não mostra o limite, porque conta
-    também o que foi lido e ainda não confirmado. Com (i), o coordenador repartia as partições de todos os tópicos
-    pelos inputs: um input receberia tópicos que não sabe ler, e os offsets seriam confirmados por quem não
-    escreveu as mensagens.}
+    também o que foi lido e ainda não confirmado. Com (i), os inputs ficavam acoplados: a entrada, saída ou falha de um provocava um
+    rebalance que parava todos; e dois inputs do mesmo tópico dividiriam as partições, ficando cada um só com
+    parte dos dados.}
   {E2 (InfluxDB parado 56\,s): 27 escritas falhadas, nenhuma métrica descartada, lag da telemetria 87$\to$2954 e
     de volta 7\,s depois, I1--I3 \code{[PASS]}. E2b: a telemetria parou de ser lida com $\approx$2000 por confirmar,
     buffer estável em $\approx$2200, $\approx$890 no Kafka (\code{evidence/E2*}).}
@@ -269,8 +270,7 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     avaliada. (i) também falha: o deadman vê se a \emph{tabela} recebeu dados, e os outros atletas continuam a
     escrever. A janela vazia transforma a ausência num dado: o motor conhece os inscritos e, quando a watermark
     fecha a janela \cite{akidau2015dataflow}, publica \code{count=0}. O custo é latência (40 a 70\,s) e depender do
-    motor. O plugin conta violações seguidas por série (com a tag \code{phase}: um desvio a ``of one athlete'' que
-    em 402 cenários nunca mudou um alerta), pela ordem de escrita e em memória, e recomeça depois de cada alerta:
+    motor. O plugin conta violações seguidas por série (com a tag \code{phase}: um desvio a ``of one athlete''; em 402 cenários nenhuma sequência crítica atravessou uma mudança de fase), pela ordem de escrita e em memória, e recomeça depois de cada alerta:
     uma queda longa alerta duas vezes e um replay volta a alertar.}
   {Arranque limpo: 5 alertas (\code{evidence/V6\_webhook.txt}); E2: os alertas chegaram num lote quando o
     InfluxDB voltou; E4: 5$\to$9 alertas, com os da segunda cópia na 6.ª e 16.ª leituras, porque o contador ficou
@@ -350,29 +350,22 @@ E4 & A mesma bateria publicada duas vezes (mesmo \code{t0}): o motor deduplica (
 \section{Índice de evidências}
 \resp{ambos}
 
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}X@{}}
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
 \toprule
-Ficheiro em \code{evidence/} & O que prova \\
+Ficheiros em \code{evidence/} & O que provam \\
 \midrule
-\code{A\_probe.json} & isolamento das zonas (Checkpoint A, D8) \\
+\code{A\_probe.json}, \code{A\_dns.txt}, \code{V3\_ps.txt} & isolamento das zonas com os serviços a correr; dois \code{up} (Checkpoint A, D8) \\
 \code{V2\_engine.txt} & testes públicos e outras seeds (Checkpoint B) \\
-\code{V5\_verify\_seed*.txt} & K1--K4, I1--I3 (Checkpoint C) \\
-\code{V6\_webhook.txt} & alarmes recebidos (D11) \\
-\code{E2\_stop\_influx.md}, \code{E2\_timeline.txt}, \code{E2\_telegraf.log}, \code{E2\_verify\_seed12.txt}
-  & E2: hipótese, linha temporal com lags, logs do Telegraf e \code{verify} (D10, D11) \\
-\code{E2b\_max\_undelivered.md}, \code{E2b\_buffer.txt}, \code{E2b\_timeline.txt}, \code{E2b\_verify\_seed12.txt}, \code{E2b/}
-  & E2b: hipótese, buffer do ingest, lags, \code{verify} e configuração só da experiência (D10) \\
-\code{E4\_heat\_twice.md}, \code{E4\_snapshot.txt}, \code{E4\_webhook.txt}, \code{E4\_verify\_copy*.txt}, \code{E4/}
-  & E4: hipótese, fotografias antes e depois da cópia 2, alertas, \code{verify}, script e modelo (D9, D11) \\
-\code{D\_clean\_start.txt}, \code{V4\_setup.txt}, \code{V4\_dashboard\_empty.png}, \code{V6\_webhook.txt},
-  \code{V6\_platform\_metrics.txt}, \code{V6\_dashboard\_clean\_start.png}, \code{D\_images.txt}
-  & arranque limpo, set-up como código, alarmes, dashboard, métricas da plataforma e versões (Checkpoint D, D13) \\
-\code{D2\_D7\_topics.txt} & partições e chaves dos tópicos; o que a compactação mantém depois de uma heat (D2, D7) \\
+\code{V5\_verify\_seed*.txt} & K1--K4, I1--I3 em três seeds, cada uma numa plataforma limpa (Checkpoint C) \\
+\code{D\_*}, \code{V4\_*}, \code{V6\_*} & arranque limpo sem intervenção, set-up, alarmes, dashboard, métricas e versões (Checkpoint D, D11, D13) \\
+\code{D2\_D7\_topics.txt} & partições e chaves; o que a compactação mantém depois de uma heat (D2, D7) \\
+\code{E2\_*}, \code{E2/} & E2: InfluxDB parado; lags, logs do Telegraf, script e \code{verify} (D10, D11) \\
+\code{E2b\_*}, \code{E2b/} & E2b: o buffer do ingest durante a mesma paragem (D10) \\
+\code{E4\_*}, \code{E4/} & E4: a heat publicada duas vezes; fotografias, alertas, modelo e \code{verify} (D9, D11) \\
 \todo{E1 (reservado, Emerson)} & \\
 \todo{E3 (reservado, Emerson)} & \\
-\todo{completar} & \\
 \bottomrule
 \end{tabularx}
 \end{table}
