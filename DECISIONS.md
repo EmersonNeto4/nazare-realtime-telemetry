@@ -227,6 +227,16 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Alternativas:** relógio pelo máximo; ignorar partições sem leituras; contar o controlo e as notas como relógio; uma watermark por atleta; publicar a classificação inteira a cada nota.
 - **Porquê:** (1, 2) no catch-up depois de um restart, uma partição adiantada, ou o mínimo calculado sem uma partição que ainda tem atraso, fecharia janelas cujas leituras ainda não foram lidas (D4). (4) O controlo só tem uma mensagem e nunca é marcado idle (o `main.py` só chama `set_idle` para as partições do relógio), por isso prenderia a watermark no início da heat para sempre. (7) O enunciado pede "one message per athlete whose standing changed", e a measurement `leaderboard` é a única sem idempotência (D9).
 - **Evidência:** 8 testes em `tests/test_engine_extra.py`; 32/32 testes e `check_other_seeds` com `all runs passed` (seeds por omissão e 3, 18, 1234, 555, 9) em Python 3.11, em `evidence/V2_engine.txt`. **Teste de mutação:** ignorar as partições sem leituras (2) faz falhar o `test_crash_and_replay` público, porque se perdem janelas. Plataforma real, seed 2026, 10 min: `ok` 9462 + `late` 48 = 9510 leituras únicas, `dup` 17, 160 janelas (8 × 20), uma só vazia (`a04`), 0 janelas abertas no fim.
+- **Atualização (2026-12-02): recuperação depois de um crash.** Um ensaio da E1 (seed 5, motor morto 58 s) deu K2 e K3 `[FAIL]`: 15 `late` em vez de 24. Nada se perdeu nem contou a dobrar (4310 + 5185 = 9495), mas 9 leituras que deviam ser `late` contaram como `ok`.
+  - **Causa:** depois do restart, o `kafka-python` entrega o atraso uma partição de cada vez. As que ainda não foram lidas seguram o mínimo, e uma leitura atrasada da primeira encontra a janela ainda aberta. O ponto 2 impede fechar janelas cedo demais, mas não impede que fiquem abertas tempo demais. O harness público não o apanha, porque limita o afastamento entre partições a 60 s.
+  - **Decisão (a):** uma partição de telemetria que se adiante mais de 5 s (`MAX_DRIFT_MS`) à partição ativa mais atrasada espera. As leituras ficam numa fila por partição e são tratadas pela ordem do relógio. A boia não espera: só move o relógio, e o mínimo ignora quem vai à frente.
+  - **Decisão (b):** o commit também não passa da primeira leitura em espera, porque a fila só existe em memória.
+  - **Decisão (c), substitui o ponto 3:** com todas as partições idle, o relógio vai até ao maior `ts` visto, em vez de ficar onde está. Se a boia ficasse idle antes da telemetria, a última janela da heat nunca fechava.
+  - **Porquê 5 s:** é o período da boia, por isso em funcionamento normal quase ninguém espera. Em 300 seeds, um `late` está sempre a pelo menos 10,1 s do fecho da sua janela, o que deixa folga.
+  - **Alternativas:** deixar como estava (o resultado passava a depender do tempo em que o motor esteve morto); ler menos mensagens por `poll` ou pausar partições (era preciso mudar o `main.py`); usar a hora de entrega do Kafka (o `handle` não a recebe).
+  - **Limite que fica:** se o motor só voltar depois do fim da heat (a partir dos 620 s de evento), as leituras atrasadas da última janela podem contar como `ok`. Sem telemetria a seguir, nada na mensagem diz a que horas foi entregue.
+  - **Evidência:** `tests/test_catch_up.py` (7 testes; o de ponta a ponta falha com o motor antigo nas 3 seeds e passa com o novo, também com um segundo crash a meio da recuperação); 39/39 testes e `check_other_seeds` em `evidence/V2_engine.txt`. Na plataforma, `verify` com tudo `[PASS]`: seed 5 com o motor morto 54 s (24 `late` em 24) e seed 2026 sem crash (52 em 52).
+  - **Correção:** os 48 `late` da evidência acima não são a referência da seed 2026, que é 52. Essa corrida usou `--speedup 20`, em que a margem de 5 s do simulador são só 0,25 s reais, e não teria passado o K3. Com `--speedup 4`, o valor do enunciado, dá 52.
 
 ### #14 — Dashboard "Nazare heat - live" como ficheiro (4 painéis, variável do atleta, intervalo até now+10m)
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D13 (e D9, D11) · **PR/Issue:** #10
@@ -276,6 +286,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada, com correção:** o lag do motor não cresceu, mas oscila entre centenas por causa do commit pelo low-water (D6) e só vai a 0 no fim da bateria. As contas dão o intervalo (revisão do #36): a janela aberta mais antiga começa 20 a 50 s de evento antes da watermark, ou seja 5 a 12,5 s reais a ×4, e a ~62–64 msg/s ~310 a ~800 mensagens; observámos 331 a 750.
   - **H4 confirmada em parte:** os 5 alertas chegaram todos às 23:36:01, num lote, 5 s depois do `start`; os plugins não foram descarregados outra vez. O efeito dos contadores em memória não foi observado, porque nenhuma sequência de FC ficou dividida pela paragem: a queda do `a05` (366–378 s de evento) caiu inteira dentro da paragem (~216 a ~440 s de evento) e foi escrita de seguida depois do `start` (prova em `evidence/E2/a05_queda.txt`, revisão do #36).
 - **Consequência para o relatório:** D10 ganha a evidência e a correção sobre o que o lag mede. D11 ganha a latência dos alertas durante uma paragem do InfluxDB.
+- **Atualização (2026-12-02, enunciado de 24/11):** a hipótese, a observação e a conclusão passaram para um ficheiro curto, `evidence/E2.md` (`git mv` de `E2_stop_influx.md`, por isso o histórico, incluindo o commit da hipótese `c680085`, mantém-se; a hipótese ficou palavra a palavra). A E2b é uma secção curta do `E2.md`; o detalhe continua em `E2b_max_undelivered.md`.
 
 ### #16 — E2b (corrida como E4): o `max_undelivered_messages` visto por dentro do Telegraf
 - **Data:** 2026-11-30 · **Quem:** Gonçalo · **DDR:** D10 · **PR/Issue:** #16
@@ -369,6 +380,7 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - **H3 confirmada:** o `verify` deu as mesmas linhas nas duas vezes (K1–K4, I1–I3, A1–A3 `[PASS]`, exit 0).
   - **H4 confirmada, com os valores exatos do modelo:** webhook 5 → 9. Os `hr_critical` da cópia 2 trazem "ultima 193.2" e "ultima 191.0" (6.ª e 16.ª leituras da queda), porque o contador continuou do 4 deixado pela cópia 1; os `hs_advisory` repetiram-se iguais; o `signal_lost` não repetiu.
 - **Consequência para o relatório:** D9 ganha a prova de que uma carga repetida não cria linhas (nem no leaderboard, porque o motor deduplica antes). D11 ganha a prova de que os alarmes não são idempotentes e de que os contadores ficam em memória entre escritas. Limitações: uma carga repetida duplica os alertas sobre dados em bruto; o comportamento dos contadores num reinício do InfluxDB continua por confirmar.
+- **Atualização (2026-12-02, enunciado de 24/11):** o ficheiro passou a `evidence/E4.md` (`git mv` de `E4_heat_twice.md`; hipótese palavra a palavra, commit `8b28c0b`), mais curto, com uma nota de que a deduplicação das janelas é do D3 (revisão do #41).
 
 ### #20 — Checkpoint D: arranque limpo numa cópia como o zip, e versões registadas
 - **Data:** 2026-12-01 · **Quem:** Gonçalo · **DDR:** D13 (e D11) · **PR/Issue:** #11
@@ -393,8 +405,18 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - Webhook: foram **5 alertas** (o `D_clean_start.txt` contava 7 linhas com `"message"`, 2 delas do payload de exemplo); a linha foi corrigida, e o `V6_webhook.txt` fica só com o primeiro payload completo (o segundo estava cortado a meio).
   - Fica por decidir (opcional, depois do corte do relatório): criar no `influxdb3-init` também os campos e as tabelas `leaderboard` e `late_event`, para o dashboard vazio mostrar "No data" sem aviso. Só com os tipos exatamente iguais aos que o Telegraf escreve, senão as escritas falham.
 
-### #21 — (reservado: E1, Emerson, issue #13)
-- *Por preencher no PR da E1. Lugar reservado para que os PRs em paralelo não escrevam todos no fim do ficheiro (conflitos no merge).*
+### #21 — E1: o motor morto a meio de uma bateria (custa tempo, não dados)
+- **Data:** 2026-12-02 · **Quem:** Emerson · **DDR:** D6 (e D3, D4, D5, D9, D11) · **PR/Issue:** #13
+- **Decisão:** manter o desenho do D6 (at-least-once, commit no low-water, estado idempotente), agora com a regra de espera do D4 (#13, atualização de 2026-12-02). Não acrescentamos um registo do leaderboard já publicado.
+- **Experiência:** plataforma limpa, seed 12, 10 min, `--speedup 4`; `kill` aos 309 s de evento, `start` aos 474 s (41 s morto). Detalhe em `evidence/E1.md`.
+- **Resultado:**
+  - `verify` com tudo `[PASS]`: 9483 + 27 = 9510. Antes do kill 4312 + depois 5171 = 9483.
+  - 558 mensagens por confirmar no kill (previsto: 320–800); 72 janelas recuperadas.
+  - **H4 refutada em parte:** o leaderboard recuou, mas com 54 mensagens novas e não ~82. A releitura é feita por partição (notas P0, notas P1, controlo) e não pela ordem original.
+  - Não previsto: uma leitura `late` publicada duas vezes, com a mesma chave (28 mensagens, 27 chaves, 27 linhas no InfluxDB).
+- **Alternativas:** recuperar o leaderboard do seu tópico compactado para não repetir linhas. Evitava o recuo, mas o tópico só tem o total por atleta e não a revisão de cada onda, que o merge precisa (D5): era preciso ler as notas na mesma.
+- **Porquê:** o recuo durou menos de 1 ms, as linhas a mais não mudam a última por atleta, e o I3 passa.
+- **Consequência (defesa):** com o motor morto, o `hr_critical` e o `hs_advisory` continuam a horas, porque leem a telemetria e a boia em bruto. O `signal_lost` depende das janelas e atrasa-se tanto quanto o motor. O `start` tem de ser dado antes dos 620 s de evento (cerca de 2 min 35 s reais depois de a bateria começar, a ×4).
 
 ### #22 — (reservado: E3, Emerson, issue #14)
 - *Por preencher no PR da E3.*

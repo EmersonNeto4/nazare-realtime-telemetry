@@ -1,0 +1,50 @@
+# E1: offsets of nazare.athlete.telemetry at the exact instants of the kill and of the start, and the replayed records
+
+$ kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic nazare.athlete.telemetry --time 1796235261402     # kill, 2026-12-02T18:14:21.402Z
+nazare.athlete.telemetry:0:1243
+nazare.athlete.telemetry:1:1160
+nazare.athlete.telemetry:2:620
+nazare.athlete.telemetry:3:1866
+sum = 4889
+
+$ kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic nazare.athlete.telemetry --time 1796235302506     # start, 2026-12-02T18:15:02.506Z
+nazare.athlete.telemetry:0:1899
+nazare.athlete.telemetry:1:1809
+nazare.athlete.telemetry:2:949
+nazare.athlete.telemetry:3:2856
+sum = 7513
+
+committed (E1_snapshot.txt) = 4331
+
+# nazare.ride.events, by partition and offset (CreateTime = arrival, ms)
+P0 offset  0  1796235212495  a02-R1 rev 1 valid score_x10=75
+P0 offset  1  1796235226826  a08-R1 rev 1 valid score_x10=80
+P0 offset  2  1796235234366  a04-R1 rev 1 valid score_x10=52
+P0 offset  3  1796235252394  a02-R2 rev 1 valid score_x10=75
+P0 offset  4  1796235255596  a08-R2 rev 1 valid score_x10=70
+P0 offset  5  1796235270102  a04-R2 rev 1 valid score_x10=70
+P0 offset  6  1796235299644  a08-R3 rev 1 valid score_x10=29
+P0 offset  7  1796235299786  a04-R3 rev 1 valid score_x10=77
+P0 offset  8  1796235306599  a04-R3 rev 2 valid score_x10=92
+P0 offset  9  1796235316468  a02-R3 rev 1 valid score_x10=60
+P1 offset  0  1796235208508  a01-R1 rev 1 valid score_x10=24
+P1 offset  1  1796235221448  a07-R1 rev 1 valid score_x10=80
+P1 offset  2  1796235223172  a06-R1 rev 1 void score_x10=0
+P1 offset  3  1796235223191  a05-R1 rev 1 valid score_x10=35
+P1 offset  4  1796235228751  a07-R1 rev 2 void score_x10=0
+P1 offset  5  1796235229156  a03-R1 rev 1 valid score_x10=75
+P1 offset  6  1796235256519  a06-R2 rev 1 valid score_x10=53
+P1 offset  7  1796235260284  a07-R2 rev 1 valid score_x10=47
+P1 offset  8  1796235268586  a03-R2 rev 1 valid score_x10=65
+P1 offset  9  1796235269213  a01-R2 rev 2 valid score_x10=55
+P1 offset 10  1796235276213  a01-R2 rev 1 valid score_x10=67
+P1 offset 11  1796235280139  a05-R2 rev 1 valid score_x10=41
+P1 offset 12  1796235300983  a01-R3 rev 1 valid score_x10=28
+P1 offset 13  1796235309743  a07-R3 rev 1 valid score_x10=34
+P1 offset 14  1796235311480  a06-R3 rev 1 valid score_x10=62
+P1 offset 15  1796235316154  a03-R3 rev 1 valid score_x10=30
+P1 offset 16  1796235324035  a05-R3 rev 1 valid score_x10=58
+
+# nazare.telemetry.late: the only key that appears twice
+Offset:6	a01|1796235410500	{"heat_id":"H1","athlete_id":"a01","ts":1796235410500,"reason":"late"}
+Offset:7	a01|1796235410500	{"heat_id":"H1","athlete_id":"a01","ts":1796235410500,"reason":"late"}
