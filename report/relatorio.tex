@@ -84,7 +84,7 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     credenciais da \code{storage} (D8). O log também permite vários leitores independentes (motor, Telegraf,
     \code{verify}) e repetir uma carga para testar.}
   {E2: com o InfluxDB parado 56\,s o Kafka guardou o que não foi escrito (lag até 2954) e I1 deu 9510 linhas;
-    E2b: $\approx$890 leituras ficaram no Kafka, fora da memória do Telegraf; E4: a mesma heat relida duas vezes
+    E2b: $\approx$890 leituras ficaram no Kafka, fora da memória do Telegraf; E4: a mesma heat publicada duas vezes
     deu os mesmos resultados (\code{evidence/E2*}, \code{E4*}).}
 
 \ddr{D2}{Chaves das mensagens e número de partições}
@@ -93,8 +93,8 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     (secção 4 do enunciado; \code{kafka-init}).}
   {(i) sem chave (round-robin); (ii) 1 partição na telemetria; (iii) 32 partições.}
   {O Kafka só garante a ordem dentro de uma partição, e a chave fixa a partição \cite{kreps2011kafka,wang2015kafka}.
-    Com \code{athlete\_id}, as leituras de um atleta ficam por ordem de envio numa só partição: é o que a deteção
-    de duplicados e o contador ``consecutivas'' do alarme (D11) precisam. Não garante a ordem global entre atletas,
+    Com \code{athlete\_id}, as leituras de um atleta ficam por ordem de envio numa só partição: é o que o contador ``consecutivas'' do alarme (D11)
+    precisa (os duplicados não dependem da ordem: o motor usa a máscara de slots, D3). Não garante a ordem global entre atletas,
     nem que a ordem de envio seja a do evento (daí o late, D3). Com (i), as leituras de um atleta espalhavam-se e
     perdiam a ordem. Com (ii) haveria ordem total mas nenhum paralelismo, e a watermark seria trivial. Com (iii),
     8 atletas deixavam pelo menos 24 partições vazias e atletas sozinhos numa partição: um silêncio de 45\,s
@@ -234,7 +234,9 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
     por atleta é a classificação; um replay do motor acrescenta linhas, inofensivas porque o tópico tem uma
     partição e a última escrita é o estado final. Nas revisões de \code{ride\_score} fica a última que
     \emph{chega}, não a de \code{rev} maior; (iii) guardava todas mas mudava o contrato, e a classificação vem do
-    motor (D5). As tags são indexadas e cada combinação é uma série, por isso só identificadores são tags.}
+    motor (D5). No InfluxDB 3 as tags são colunas que, com o timestamp, formam a chave primária do
+    ponto: por isso só identificadores são tags, e uma medida como tag criaria pontos novos em vez de
+    sobrescrever.}
   {Telemetria: 4710 linhas para 4719 leituras (os duplicados sobrescreveram-se); \code{a06-R2}: a rev~1 chegou
     depois da rev~2 e ficou. I1--I3 \code{[PASS]} em três seeds (\code{evidence/V5\_*}); E4: a heat publicada duas
     vezes deixou todas as tabelas iguais, leaderboard incluído (\code{evidence/E4\_snapshot.txt}).}
@@ -242,7 +244,8 @@ Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente us
 \ddr{D10}{Um consumer group do Telegraf por tópico; \code{max\_undelivered\_messages}}
   {Cada um dos 7 inputs \code{kafka\_consumer} do \code{telegraf-ingest} tem o seu group
     (\code{nazare-ingest-\allowbreak<input>}) e um \code{max\_undelivered\_messages} proporcional ao volume: telemetria 2000,
-    janelas 1000, late e platform 500, notas e leaderboard 200.}
+    janelas 1000, boia, late e platform 500, notas e leaderboard 200. O \code{nazare.heat.control} não é
+    ingerido: só o motor o consome, e o contrato 4.4 não lhe define medição.}
   {(i) um group para todos os inputs; (ii) sem limite prático.}
   {O Telegraf só confirma um offset depois de a escrita no InfluxDB ter sucesso. Com o InfluxDB em baixo nada é
     confirmado, cada input pára de ler no seu limite e o Kafka guarda o resto; quando volta, retoma do último
