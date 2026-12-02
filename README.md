@@ -200,6 +200,7 @@ python tests/check_other_seeds.py
 
 Cada experiência tem um ficheiro curto em `evidence/` (`E1.md` … `E4.md`) com a hipótese (escrita antes de correr), os comandos, as observações e a conclusão. Cada uma precisa de uma plataforma limpa (secção 7).
 
+- **E1** (motor morto a meio de uma bateria), em [`evidence/E1.md`](evidence/E1.md): num terminal, `python evidence/E1/e1_observe.py` (no Windows, `py`); noutro, o simulador com a seed 12. O observador diz quando fazer `docker compose kill scoring-engine` e `docker compose start scoring-engine`, guarda a linha temporal, os offsets e os logs, e no fim pede o `verify`.
 - **E2** (InfluxDB parado 60 s), em [`evidence/E2.md`](evidence/E2.md): durante uma bateria, `docker compose stop influxdb3-core`, 60 s depois `docker compose start influxdb3-core`, e no fim o `verify`. O script que fez a linha temporal está em `evidence/E2/e2_run.sh`.
 - **E2b** (continuação da E2: o `max_undelivered_messages` visto por dentro do Telegraf), em [`evidence/E2b_max_undelivered.md`](evidence/E2b_max_undelivered.md): a mesma perturbação, com uma configuração **só da experiência** que faz o `telegraf-ingest` registar o seu buffer. Use `-f` com os dois ficheiros em **todos** os comandos `docker compose` dessa corrida:
 

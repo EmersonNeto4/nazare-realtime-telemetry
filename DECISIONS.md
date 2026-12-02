@@ -405,8 +405,18 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - Webhook: foram **5 alertas** (o `D_clean_start.txt` contava 7 linhas com `"message"`, 2 delas do payload de exemplo); a linha foi corrigida, e o `V6_webhook.txt` fica só com o primeiro payload completo (o segundo estava cortado a meio).
   - Fica por decidir (opcional, depois do corte do relatório): criar no `influxdb3-init` também os campos e as tabelas `leaderboard` e `late_event`, para o dashboard vazio mostrar "No data" sem aviso. Só com os tipos exatamente iguais aos que o Telegraf escreve, senão as escritas falham.
 
-### #21 — (reservado: E1, Emerson, issue #13)
-- *Por preencher no PR da E1. Lugar reservado para que os PRs em paralelo não escrevam todos no fim do ficheiro (conflitos no merge).*
+### #21 — E1: o motor morto a meio de uma bateria (custa tempo, não dados)
+- **Data:** 2026-12-02 · **Quem:** Emerson · **DDR:** D6 (e D3, D4, D5, D9, D11) · **PR/Issue:** #13
+- **Decisão:** manter o desenho do D6 (at-least-once, commit no low-water, estado idempotente), agora com a regra de espera do D4 (#13, atualização de 2026-12-02). Não acrescentamos um registo do leaderboard já publicado.
+- **Experiência:** plataforma limpa, seed 12, 10 min, `--speedup 4`; `kill` aos 309 s de evento, `start` aos 474 s (41 s morto). Detalhe em `evidence/E1.md`.
+- **Resultado:**
+  - `verify` com tudo `[PASS]`: 9483 + 27 = 9510. Antes do kill 4312 + depois 5171 = 9483.
+  - 558 mensagens por confirmar no kill (previsto: 320–800); 72 janelas recuperadas.
+  - **H4 refutada em parte:** o leaderboard recuou, mas com 54 mensagens novas e não ~82. A releitura é feita por partição (notas P0, notas P1, controlo) e não pela ordem original.
+  - Não previsto: uma leitura `late` publicada duas vezes, com a mesma chave (28 mensagens, 27 chaves, 27 linhas no InfluxDB).
+- **Alternativas:** recuperar o leaderboard do seu tópico compactado para não repetir linhas. Evitava o recuo, mas o tópico só tem o total por atleta e não a revisão de cada onda, que o merge precisa (D5): era preciso ler as notas na mesma.
+- **Porquê:** o recuo durou menos de 1 ms, as linhas a mais não mudam a última por atleta, e o I3 passa.
+- **Consequência (defesa):** com o motor morto, o `hr_critical` e o `hs_advisory` continuam a horas, porque leem a telemetria e a boia em bruto. O `signal_lost` depende das janelas e atrasa-se tanto quanto o motor. O `start` tem de ser dado antes dos 620 s de evento (cerca de 2 min 35 s reais depois de a bateria começar, a ×4).
 
 ### #22 — (reservado: E3, Emerson, issue #14)
 - *Por preencher no PR da E3.*

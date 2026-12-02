@@ -1,0 +1,22 @@
+2026-12-02T18:06:58.535158359Z 2026-12-02 18:06:58,534 scoring-engine restored 0 closed windows from nazare.metrics.window
+2026-12-02T18:07:00.437936388Z 2026-12-02 18:07:00,437 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02T18:07:30.671299540Z 2026-12-02 18:07:30,670 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:08:01.122140578Z 2026-12-02 18:08:01,121 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:08:31.528310393Z 2026-12-02 18:08:31,528 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:09:01.954422022Z 2026-12-02 18:09:01,954 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:09:32.382559555Z 2026-12-02 18:09:32,382 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:10:02.761292184Z 2026-12-02 18:10:02,760 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:10:33.165235496Z 2026-12-02 18:10:33,164 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:11:03.543567025Z 2026-12-02 18:11:03,543 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:11:33.946807378Z 2026-12-02 18:11:33,946 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:12:04.309916408Z 2026-12-02 18:12:04,309 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:12:34.691610678Z 2026-12-02 18:12:34,691 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02T18:13:04.736126173Z 2026-12-02 18:13:04,735 scoring-engine stats {'ok': 53, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=1796235210500 open_windows=8
+2026-12-02T18:13:34.861679101Z 2026-12-02 18:13:34,861 scoring-engine stats {'ok': 1977, 'late': 4, 'dup': 5, 'ride_applied': 2, 'ride_ignored': 0} watermark=1796235330000 open_windows=16
+2026-12-02T18:14:04.985385094Z 2026-12-02 18:14:04,985 scoring-engine stats {'ok': 3902, 'late': 6, 'dup': 13, 'ride_applied': 9, 'ride_ignored': 0} watermark=1796235450000 open_windows=16
+2026-12-02T18:15:02.917496835Z 2026-12-02 18:15:02,917 scoring-engine restored 72 closed windows from nazare.metrics.window
+2026-12-02T18:15:03.130277598Z 2026-12-02 18:15:03,130 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02T18:15:33.237471782Z 2026-12-02 18:15:33,236 scoring-engine stats {'ok': 5122, 'late': 19, 'dup': 15, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796235805000 open_windows=8
+2026-12-02T18:16:03.518633764Z 2026-12-02 18:16:03,518 scoring-engine stats {'ok': 5171, 'late': 21, 'dup': 15, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796235910000 open_windows=0
+2026-12-02T18:16:33.874112189Z 2026-12-02 18:16:33,873 scoring-engine stats {'ok': 5171, 'late': 21, 'dup': 15, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796235910000 open_windows=0
+2026-12-02T18:17:04.219568071Z 2026-12-02 18:17:04,219 scoring-engine stats {'ok': 5171, 'late': 21, 'dup': 15, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796235910000 open_windows=0

@@ -1,0 +1,55 @@
+18:11:29  # E1 timeline (UTC) - seed 12, 10 min, speedup 4; the engine is killed and started by hand
+18:12:54  simulator: heat H1: seed=12 t0=1796235210000 duration=10.0 min speedup=4.0
+18:12:56  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event -40 s)
+18:13:02  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event -16 s)
+18:13:07  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=165 ingest-window=0 scoring-engine=226   (event 9 s)
+18:13:13  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=148 ingest-window=0 scoring-engine=592   (event 31 s)
+18:13:19  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=5 ingest-ride=0 ingest-telemetry=169 ingest-window=0 scoring-engine=513   (event 54 s)
+18:13:25  lag: ingest-buoy=2 ingest-late=1 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=151 ingest-window=8 scoring-engine=411   (event 79 s)
+18:13:31  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=127 ingest-window=0 scoring-engine=758   (event 102 s)
+18:13:37  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=121 ingest-window=0 scoring-engine=659   (event 124 s)
+18:13:43  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=7 ingest-platform=0 ingest-ride=1 ingest-telemetry=131 ingest-window=0 scoring-engine=568   (event 148 s)
+18:13:48  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=7 ingest-platform=5 ingest-ride=1 ingest-telemetry=114 ingest-window=0 scoring-engine=456   (event 172 s)
+18:13:54  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=3 ingest-platform=0 ingest-ride=1 ingest-telemetry=118 ingest-window=8 scoring-engine=359   (event 195 s)
+18:14:00  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=95 ingest-window=0 scoring-engine=713   (event 219 s)
+18:14:06  lag: ingest-buoy=3 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=72 ingest-window=0 scoring-engine=599   (event 242 s)
+18:14:21  scoring-engine: exited (exit code 137) at event 309 s
+18:14:30    == engine dead (18:14:30)
+18:14:30    group scoring-engine (topic partition committed end lag):
+18:14:30      nazare.athlete.telemetry 0 1085 1314 229
+18:14:30      nazare.athlete.telemetry 1 1079 1220 141
+18:14:30      nazare.athlete.telemetry 2 541 656 115
+18:14:30      nazare.athlete.telemetry 3 1626 1970 344
+18:14:30      nazare.buoy.conditions 0 62 66 4
+18:14:30    telemetry: committed=4331 end=5160 lag=829
+18:14:30    messages published: windows=72 late=7 leaderboard=54
+18:14:30    windows on the topic: 72 messages, 72 keys, sum of counts=4312, 9 window starts, empty=[]
+18:15:02  scoring-engine: started at event 474 s, after 41 s dead
+18:15:05  lag: ingest-buoy=2 ingest-late=12 ingest-leaderboard=41 ingest-platform=0 ingest-ride=0 ingest-telemetry=147 ingest-window=48 scoring-engine=524   (event 475 s)
+18:15:11  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=3 ingest-platform=0 ingest-ride=1 ingest-telemetry=151 ingest-window=8 scoring-engine=437   (event 500 s)
+18:15:17  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=2 ingest-telemetry=70 ingest-window=8 scoring-engine=379   (event 524 s)
+18:15:23  lag: ingest-buoy=1 ingest-late=1 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=82 ingest-window=0 scoring-engine=776   (event 551 s)
+18:15:29  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=80 ingest-window=0 scoring-engine=667   (event 575 s)
+18:15:36  lag: ingest-buoy=1 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=1 ingest-window=0 scoring-engine=484   (event 599 s)
+18:15:42  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event 627 s)
+18:15:48  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=5 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event 651 s)
+18:15:54  lag: ingest-buoy=2 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event 675 s)
+18:16:01  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event 699 s)
+18:16:07  lag: ingest-buoy=0 ingest-late=0 ingest-leaderboard=0 ingest-platform=0 ingest-ride=0 ingest-telemetry=0 ingest-window=0 scoring-engine=0   (event 724 s)
+18:16:11  simulator finished and every lag is 0; waiting 60 s for the last windows, writes and engine stats
+18:17:18    == end (18:17:18)
+18:17:18    group scoring-engine (topic partition committed end lag):
+18:17:18      nazare.athlete.telemetry 0 2408 2408 0
+18:17:18      nazare.athlete.telemetry 1 2314 2314 0
+18:17:18      nazare.athlete.telemetry 2 1201 1201 0
+18:17:18      nazare.athlete.telemetry 3 3615 3615 0
+18:17:18      nazare.buoy.conditions 0 141 141 0
+18:17:18    telemetry: committed=9538 end=9538 lag=0
+18:17:18    messages published: windows=160 late=28 leaderboard=108
+18:17:18    windows on the topic: 160 messages, 160 keys, sum of counts=9483, 20 window starts, empty=['a03']
+18:17:18  engine after the restart: restored 72 closed windows from nazare.metrics.window
+18:17:18  engine after the restart: {'ok': 5171, 'late': 21, 'dup': 15, 'ride_applied': 26, 'ride_ignored': 1}
+18:17:18  H2: read again from committed offset 4331: ok + late + dup = 5207, end - committed = 5207
+18:17:18  H3: windows published before the kill 4312 + ok after the restart 5171 = 9483; windows at the end = 9483
+18:17:28  influx: telemetry_rows=9510 window_rows=160 window_sum=9483 late_rows=27 leaderboard_rows=108
+18:17:31  webhook: 5 alerts, 1 signal_lost
