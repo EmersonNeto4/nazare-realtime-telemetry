@@ -1,0 +1,33 @@
+2026-12-02 18:55:18,134 scoring-engine restored 0 closed windows from nazare.metrics.window
+2026-12-02 18:55:19,318 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02 18:55:49,490 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 18:56:19,916 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 18:56:50,126 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 18:57:20,173 scoring-engine stats {'ok': 419, 'late': 0, 'dup': 1, 'ride_applied': 0, 'ride_ignored': 0} watermark=1796237875000 open_windows=8
+2026-12-02 18:57:50,297 scoring-engine stats {'ok': 2341, 'late': 4, 'dup': 9, 'ride_applied': 2, 'ride_ignored': 0} watermark=1796237995000 open_windows=8
+2026-12-02 18:58:20,419 scoring-engine stats {'ok': 4271, 'late': 6, 'dup': 14, 'ride_applied': 9, 'ride_ignored': 0} watermark=1796238115000 open_windows=8
+2026-12-02 18:58:50,421 scoring-engine stats {'ok': 6091, 'late': 13, 'dup': 21, 'ride_applied': 17, 'ride_ignored': 1} watermark=1796238235000 open_windows=8
+2026-12-02 18:59:20,546 scoring-engine stats {'ok': 8012, 'late': 20, 'dup': 25, 'ride_applied': 22, 'ride_ignored': 1} watermark=1796238355000 open_windows=8
+2026-12-02 18:59:50,937 scoring-engine stats {'ok': 9483, 'late': 25, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238475000 open_windows=0
+2026-12-02 19:00:21,136 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:00:51,447 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:01:21,750 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:01:52,046 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:02:22,394 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:02:52,661 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:03:22,970 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:03:53,283 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:04:23,532 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:04:53,930 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:05:24,227 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+2026-12-02 19:05:48,378 scoring-engine stopping; stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1}
+2026-12-02 19:25:18,984 scoring-engine restored 160 closed windows from nazare.metrics.window
+2026-12-02 19:25:19,197 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02 19:25:49,465 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:26:19,673 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:26:49,856 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:27:20,178 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:27:50,406 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:28:20,621 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:28:50,804 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+2026-12-02 19:29:20,986 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0

@@ -418,8 +418,14 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Porquê:** o recuo durou menos de 1 ms, as linhas a mais não mudam a última por atleta, e o I3 passa.
 - **Consequência (defesa):** com o motor morto, o `hr_critical` e o `hs_advisory` continuam a horas, porque leem a telemetria e a boia em bruto. O `signal_lost` depende das janelas e atrasa-se tanto quanto o motor. O `start` tem de ser dado antes dos 620 s de evento (cerca de 2 min 35 s reais depois de a bateria começar, a ×4).
 
-### #22 — (reservado: E3, Emerson, issue #14)
-- *Por preencher no PR da E3.*
+### #22 — E3: reler a telemetria desde o início, depois e a meio da bateria
+- **Data:** 2026-12-02 · **Quem:** Emerson · **DDR:** D6 (e D4, D5, D7, D9) · **PR/Issue:** #14
+- **Decisão:** nada muda no motor. Acrescentámos à E3 do enunciado a E3b (o mesmo reset com a bateria a decorrer), porque o guia diz que a defesa pode fazê-lo.
+- **Resultado** (seed 12, 10 min, `--speedup 4`; detalhe em `evidence/E3.md`):
+  - **E3:** motor novo com `ok` 0, `late` 27, `dup` 9511; `verify` e conteúdo dos tópicos e tabelas iguais antes e depois.
+  - **E3b:** `stop` aos 312 s de evento, 37 s parado; 72 janelas recuperadas (4312 leituras) + `ok` 5171 = 9483; `verify` com tudo `[PASS]`; atraso de 7300 mensagens recuperado em menos de 2,5 s.
+- **Porquê funciona:** uma leitura só fica contada quando a sua janela é publicada com a máscara (D7). O offset confirmado só decide quanto se relê: reler a mais é inofensivo, começar tarde demais perde leituras (D6).
+- **Cuidado na defesa:** o `verify` passa mesmo que o motor não volte a arrancar (aconteceu-nos). Confirmar sempre com `docker compose ps scoring-engine`, o lag a 0 e os contadores no log. Colar um comando de cada vez, ou usar `exec -T`: o `docker compose exec` pode consumir as linhas coladas a seguir.
 
 ### #23 — Relatório em 8 páginas: cada DDR com ¼ de página
 - **Data:** 2026-12-02 · **Quem:** Gonçalo (os seus DDR; o Emerson corta os dele no PR do D6) · **DDR:** todos · **PR/Issue:** #18

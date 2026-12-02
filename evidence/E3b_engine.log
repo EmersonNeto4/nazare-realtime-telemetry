@@ -1,0 +1,20 @@
+2026-12-02 19:32:57,905 scoring-engine restored 0 closed windows from nazare.metrics.window
+2026-12-02 19:32:59,217 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02 19:33:29,340 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:33:59,657 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:34:29,938 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:35:00,214 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:35:30,456 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:36:00,708 scoring-engine stats {'ok': 0, 'late': 0, 'dup': 0, 'ride_applied': 0, 'ride_ignored': 0} watermark=None open_windows=0
+2026-12-02 19:36:30,765 scoring-engine stats {'ok': 1264, 'late': 1, 'dup': 4, 'ride_applied': 0, 'ride_ignored': 0} watermark=1796240265000 open_windows=16
+2026-12-02 19:37:00,768 scoring-engine stats {'ok': 3184, 'late': 4, 'dup': 9, 'ride_applied': 8, 'ride_ignored': 0} watermark=1796240385000 open_windows=16
+2026-12-02 19:37:29,144 scoring-engine stopping; stats {'ok': 4906, 'late': 7, 'dup': 18, 'ride_applied': 13, 'ride_ignored': 0}
+2026-12-02 19:38:06,488 scoring-engine restored 72 closed windows from nazare.metrics.window
+2026-12-02 19:38:06,703 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-02 19:38:36,765 scoring-engine stats {'ok': 4902, 'late': 24, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240770000 open_windows=16
+2026-12-02 19:39:06,987 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
+2026-12-02 19:39:37,367 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
+2026-12-02 19:40:07,592 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
+2026-12-02 19:40:37,742 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
+2026-12-02 19:41:08,075 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
+2026-12-02 19:41:38,257 scoring-engine stats {'ok': 5171, 'late': 27, 'dup': 4340, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796240890000 open_windows=0
