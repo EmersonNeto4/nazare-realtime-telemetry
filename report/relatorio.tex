@@ -154,7 +154,8 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
     \code{internal}.}
   {(i) uma rede única; (ii) uma rede por par de serviços; (iii) as três zonas \code{internal}.}
   {Um contentor só resolve e alcança quem partilha uma rede com ele, por isso a rede é a fronteira de confiança:
-    um produtor comprometido só vê o broker \cite{rose2020zerotrust}. Com (i) o simulador chegava ao InfluxDB;
+    um contentor comprometido pode atacar os vizinhos da mesma rede \cite{nam2020bastion}, e assim um produtor
+    comprometido só vê o broker \cite{rose2020zerotrust}. Com (i) o simulador chegava ao InfluxDB;
     (ii) complica sem ganho; com (iii) o InfluxDB não descarregava os plugins e o Docker não publicava as portas.
     O probe prova que da \code{field} só \code{kafka:9092} é alcançável; \textbf{não} prova autenticação
     (PLAINTEXT), nem o que se passa dentro de uma zona, nem o acesso a partir do anfitrião.}
@@ -223,7 +224,8 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
     \code{service\_completed\_\allowbreak successfully}; o token só em quem fala com o InfluxDB; três jobs
     idempotentes; o dashboard é um ficheiro provisionado.}
   {criar base de dados, alarmes ou dashboard à mão; tags \code{latest}; o token no repositório.}
-  {Versões fixas e digests registados dão rastreabilidade; o token fora do repositório limita a exposição; jobs
+  {Versões fixas e digests registados dão rastreabilidade (a falta de versões fixas é o defeito mais comum nos
+    Dockerfiles públicos, 28,6\,\% \cite{cito2017docker}); o token fora do repositório limita a exposição; jobs
     idempotentes e dashboard em ficheiro fazem do arranque uma função do repositório \cite{merkel2014docker}. O que
     fosse feito à mão perdia-se com \code{down -v} e não se repetia na defesa. O token chega ao Grafana por variável de ambiente: aceitável aqui, porque o \code{token.env} é gerado
     localmente, não vai para o repositório e as portas só abrem em localhost; em produção, um gestor de segredos,
