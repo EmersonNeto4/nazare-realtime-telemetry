@@ -442,3 +442,14 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
   - a capa passou a uma linha de título; as referências usam `abbrvnat` em letra pequena;
   - os DDR da plataforma (D1, D2, D7–D11, D13) passaram a ~¼ de página real; o D2 foi reescrito para os oito tópicos (porque têm números de partições diferentes, pergunta nova do D2);
   - o PDF tem 4 páginas, já com as referências, antes do corte dos DDR do motor (D3–D6, D12, do Emerson).
+
+### #24 — Corte dos DDR do motor e confirmação das referências
+- **Data:** 2026-12-12 · **Quem:** Emerson · **DDR:** D3, D4, D5, D6, D12 · **PR/Issue:** #18, #19
+- **Decisão:**
+  1. D3, D4, D5, D6 e D12 passam a cerca de ¼ de página, com o critério da decisão 23: cada entrada responde à pergunta da secção 5 do enunciado. O detalhe fica neste ficheiro e em `evidence/`.
+  2. Os dois `\todo` (D3 e D5) foram trocados pelos resultados do `verify` nas três seeds (`evidence/V5_*`).
+  3. Em D6, o commit do menor offset ainda por guardar passa a citar Kreps et al. (secção 3.1: "checkpoint the smallest offset of the unflushed messages"), que o diz diretamente, em vez do MillWheel.
+  4. Saem do `refs.bib` as duas entradas que ninguém cita (Flink e Gorilla).
+- **Referências:** autores, título, revista, volume, páginas e ano confirmados no Crossref para as que têm DOI. O artigo do Kafka (NetDB 2011) e o do Docker (Linux Journal) não foram confirmados por DOI; o do Kafka foi confirmado no próprio PDF. Procurámos no texto a afirmação citada: ordem só dentro da partição e offset do consumidor (Kreps); compactação por chave (Wang); event time (Akidau 2015); low watermark (Akidau 2013); indicadores de progresso (Li); comutativo, associativo e idempotente (Shapiro, na versão INRIA RR-7687); não associatividade (Goldberg). De Helland só vimos a introdução.
+- **Por resolver:** D8 cita só uma norma do NIST e D13 só a Linux Journal, e nenhuma é revista por pares. Candidatas: Nam et al., USENIX ATC 2020, pp. 81–95 (D8) e Cito et al., MSR 2017, pp. 323–333 (D13).
+- **Evidência:** o PDF passa de 5 para 4 páginas (a última com menos de metade), sem linhas fora da margem nem citações por resolver.

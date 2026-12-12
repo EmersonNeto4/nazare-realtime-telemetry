@@ -76,101 +76,64 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
     (\code{V5\_*}).}
 
 \ddr{D3}{Janelas em event time com allowed lateness e side output para atrasados}
-  {Janelas tumbling de 30\,s por atleta, alinhadas à época ($\mathit{ws} = \mathit{ts} - \mathit{ts} \bmod 30\,000$),
-    definidas pelo \code{ts} do dispositivo. Uma janela fecha quando a watermark atinge $\mathit{ws}+30\,\mathrm{s}+20\,\mathrm{s}$.
-    Cada leitura recebe um veredicto: \code{dup} se o seu slot de 500\,ms já foi contado (aberta ou fechada),
-    \code{late} se a janela já fechou ou fecharia com a watermark atual, \code{ok} caso contrário. As leituras
-    \code{late} vão para \code{nazare.telemetry.late}. As janelas fechadas ficam registadas com a máscara dos slots.}
-  {(i) processing time; (ii) descartar as leituras atrasadas; (iii) allowed lateness maior (p.ex.\ 60\,s).}
-  {Em processing time, a janela de uma leitura dependeria do atraso da rede: um replay depois de um crash
-    daria contagens diferentes, e o resultado não seria determinista. O event time faz a janela depender só do
-    dado \cite{akidau2015dataflow}. A allowed lateness troca latência e estado por completude: com 20\,s, as
-    leituras com atraso de 2--12\,s contam e as de 60--75\,s não. Uma lateness de 60\,s atrasaria cada linha e
-    cada alarme \texttt{signal\_lost} mais 40\,s e manteria mais janelas em memória. O side output, em vez de
-    descartar, preserva a conservação $\mathit{contadas} + \mathit{late} = \mathit{enviadas}$ (K4, I2) e deixa
-    auditar a perda. O \code{dup} é decidido antes do \code{late}: uma cópia de uma leitura já contada nunca pode
-    ir também para o side output. \code{late} é um veredicto sobre a watermark no momento da chegada, não sobre a
-    idade da leitura.}
-  {4 testes públicos de \code{WindowTests} + 7 nossos (\code{tests/test\_window\_extra.py}). Com o relógio ideal,
-    7 seeds (de 7 e 10\,min) reproduzem exatamente as contagens, os atrasados (25--52 por heat) e a conservação
-    do oráculo do simulador. \todo{K2--K4 do verify depois da \#9}}
+  {Janelas tumbling de 30\,s por atleta, definidas pelo \code{ts} do dispositivo; fecham quando a watermark (D4)
+    passa 20\,s do seu fim. Cada leitura é \code{dup} (o seu slot de 500\,ms já foi contado), \code{late} (a janela já
+    fechou) ou \code{ok}, por esta ordem. As \code{late} vão para \code{nazare.telemetry.late}.}
+  {(i) processing time; (ii) descartar as atrasadas; (iii) uma lateness maior (p.ex.\ 60\,s).}
+  {Com (i), a janela de uma leitura dependia do atraso da rede, e um replay depois de um crash dava outras
+    contagens; em event time depende só do dado \cite{akidau2015dataflow}. A lateness troca latência e memória por
+    completude: com 20\,s, os atrasos de 2--12\,s ainda contam e os de 60--75\,s não. Com (iii), cada linha e cada
+    \code{signal\_lost} (D11) saíam 40\,s mais tarde e havia mais janelas abertas. Com (ii) não se distinguia uma
+    leitura atrasada de uma perdida: o side output mantém a conta $\mathit{contadas}+\mathit{late}=\mathit{enviadas}$
+    e deixa auditar. O \code{dup} decide-se primeiro para que a cópia de uma leitura já contada não vá também para o
+    side output.}
+  {11 testes de janelas; K2--K4 \code{[PASS]} em três seeds: na 2026, 159 janelas iguais à referência e
+    $9458+52=9510$ enviadas (\code{evidence/V5\_*}).}
 
 \ddr{D4}{Watermark a partir do progresso por partição; a boia como relógio extra}
-  {Por cada partição de relógio (4 de telemetria e a da boia) guarda-se o maior \code{ts} visto. A watermark é o
-    \emph{mínimo} desses valores sobre as partições ativas e nunca recua. Uma partição ativa ainda sem leituras
-    segura o relógio. Uma partição em dia com o log e calada há 2\,s fica \emph{idle} e deixa de contar (decide-o o
-    \code{main.py}). Com todas idle, ninguém tem nada por entregar e o relógio vai até ao maior \code{ts} visto. As
-    notas e o controlo não contam para o relógio. Uma partição de telemetria que se adiante mais de 5\,s à mais
-    atrasada espera por ela: as suas leituras ficam numa fila e são tratadas pela ordem do relógio.}
-  {(i) o máximo; (ii) uma watermark por atleta; (iii) o mínimo sem a regra de idle; (iv) só a telemetria, sem a boia.}
-  {O Kafka só ordena dentro de uma partição, por isso o progresso mede-se por partição. O mínimo é a única
-    afirmação verdadeira para todas: ``todas já chegaram pelo menos a $t$'', a low watermark do
-    MillWheel \cite{akidau2013millwheel,li2008outoforder}. Depois de um restart, o atraso acumulado é lido em lotes
-    grandes. Com (i), uma partição 60\,s adiantada fecharia janelas cujas leituras ainda estão por ler noutras
-    partições, que passariam a \code{late}, e o resultado dependeria do crash. Pela mesma razão, uma partição ainda
-    sem leituras não pode ser ignorada. O mínimo pode atrasar-se, mas nunca se adianta: uma partição só sai do
-    cálculo quando já não tem nada por entregar. O atraso, porém, também tem um preço: se for grande, uma leitura que
-    devia ser \code{late} ainda encontra a janela aberta. Acontecia depois de um restart, porque o cliente do Kafka
-    entrega o atraso acumulado uma partição de cada vez, e é para isso que serve a espera: limita o atraso a 5\,s,
-    menos do que os 10\,s que separam qualquer \code{late} do fecho da sua janela.
-    Sem (iii), o único atleta de uma partição calado 45\,s prenderia o relógio e todas as janelas e alarmes
-    durante 45\,s (o simulador põe o atleta silencioso numa partição com outro). Em (iv), no fim da heat os atletas
-    param, a telemetria fica idle e a última janela, que fecha a $\mathit{fim}+20$\,s, nunca seria publicada.
-    A boia continua a enviar e fecha-a. Com (ii), o relógio do atleta silencioso não andaria, e a sua janela vazia
-    e o \code{signal\_lost} nunca sairiam.}
-  {8 testes em \code{tests/test\_engine\_extra.py} (um por regra); \code{test\_crash\_and\_replay}, também com
-    \code{replay\_jitter\_ms = 60\,000}; \code{check\_other\_seeds.py} em 7 seeds $\times$ 4 variantes
-    (\code{evidence/V2\_engine.txt}). Ignorar as partições ainda sem leituras faz falhar o
-    \code{test\_crash\_and\_replay} (perdem-se janelas). Sem a espera falha o \code{tests/test\_catch\_up.py}, que lê
-    o atraso partição a partição, como o cliente real. Na plataforma, K3 \code{[PASS]}: seed 2026 sem crash, 52
-    \code{late} em 52; seed 5 com o motor morto 54\,s, 24 em 24 (sem a espera, num ensaio com 58\,s, só 15).
-    Limite: se o motor só voltar depois do fim da heat, as leituras atrasadas da última janela podem contar, porque
-    as mensagens não trazem a hora de entrega.}
+  {A watermark é o \emph{mínimo}, sobre as partições ativas (4 de telemetria e a da boia), do maior \code{ts} visto em
+    cada uma, e nunca recua. Uma partição já lida até ao fim e calada há 2\,s fica \emph{idle} e não conta. Uma
+    partição de telemetria mais de 5\,s à frente da mais atrasada espera por ela.}
+  {(i) o máximo; (ii) uma watermark por atleta; (iii) o mínimo sem idle; (iv) só a telemetria.}
+  {O mínimo é o único valor até ao qual todas as partições já chegaram: a low watermark
+    \cite{akidau2013millwheel,li2008outoforder}. Depois de um restart, o atraso é lido em lotes, uma partição de cada
+    vez: com (i), a que se adiantasse fechava janelas com leituras ainda por ler nas outras, que passavam a
+    \code{late}. O mínimo tem o erro contrário: se ficar muito para trás, uma leitura que devia ser \code{late} ainda
+    encontra a janela aberta; por isso a espera limita o avanço a 5\,s. Com (iii), uma partição calada 45\,s parava todas
+    as janelas e alarmes. Com (iv), no fim da heat ninguém fazia avançar o relógio e as últimas janelas não fechavam; a
+    boia continua a enviar e fecha-as. Com (ii), o relógio do atleta calado parava, e a sua janela vazia (D11) nunca
+    saía.}
+  {15 testes; \code{check\_other\_seeds} em 7 seeds com e sem crash (\code{V2\_engine.txt}); E1: motor morto 41\,s e
+    K3 com 27 \code{late} em 27. Limite: se o motor só voltar depois da heat, as \code{late} da última janela podem
+    contar.}
 
 \ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
-  {Para cada \code{ride\_id} guarda-se apenas a maior versão vista, segundo a ordem total
-    $(\mathit{rev}, \mathit{score\_x10}, \mathit{valid})$; o merge de uma mensagem é $s \leftarrow \max(s, m)$.
-    O \code{rev} decide; os outros dois campos só desempatam duas mensagens diferentes com o mesmo \code{rev}.
-    A classificação (duas melhores notas válidas; desempate por melhor onda e por \code{athlete\_id}) é calculada
-    a partir deste estado, e só se publicam as linhas que mudaram.}
-  {(i) aplicar as mensagens pela ordem de chegada (a última ganha); (ii) last-write-wins pelo \code{ts};
-    (iii) guardar o histórico completo de revisões.}
-  {A ordem de chegada não é de confiança: o tópico tem 2 partições, sem ordem entre elas; o simulador entrega
-    revisões que ultrapassam a revisão que substituem (rev~2 antes de rev~1); e, após um crash, \code{main.py}
-    relê \code{nazare.ride.events} desde o início, pelo que cada mensagem chega pelo menos duas vezes.
-    O \code{ts} é o fim da onda e é igual em todas as revisões, logo não as ordena. O máximo numa ordem total é
-    \emph{comutativo} (a ordem de chegada não interessa), \emph{associativo} (a forma como as mensagens se agrupam
-    em lotes não interessa) e \emph{idempotente} (duplicados e replays não mudam nada): é um semirreticulado,
-    a mesma base dos CRDT de estado \cite{shapiro2011crdt}. A idempotência torna inofensiva a entrega
-    at-least-once \cite{helland2012idempotence}. Comparado com (iii), o estado tem uma entrada por onda.}
-  {11 testes (7 públicos, incluindo \code{test\_merge\_is\_order\_insensitive}, e 4 nossos, em
-    \code{tests/test\_leaderboard\_extra.py}: todas as 5040 permutações de 7 mensagens com revisões, void e
-    duplicados dão a mesma classificação). As notas de 10 seeds, aplicadas em 20 ordens aleatórias cada,
-    reproduzem a classificação de referência do simulador. \todo{K1 do verify depois da \#9}}
+  {Por cada onda guarda-se só a maior versão vista, $s \leftarrow \max(s, m)$, comparando por ordem \code{rev},
+    \code{score\_x10} e \code{valid}: o \code{rev} decide e os outros só desempatam. A
+    classificação calcula-se deste estado, e só se publicam as linhas que mudam.}
+  {(i) a última a chegar ganha; (ii) a de maior \code{ts} ganha; (iii) guardar todas as revisões.}
+  {A ordem de chegada não é de confiança: o tópico tem duas partições sem ordem entre elas, o simulador entrega a
+    rev~2 antes da rev~1, e depois de um crash o motor relê as notas do início. Com (i), uma nota já corrigida
+    voltava ao valor antigo. O \code{ts} é o fim da onda, igual em todas as revisões, e por isso (ii) não as ordena.
+    O merge precisa de três propriedades, e o máximo tem-nas: \emph{comutativo} (a ordem não interessa),
+    \emph{associativo} (o agrupamento em lotes não interessa) e \emph{idempotente} (repetir não muda nada). É um
+    semirreticulado, a base dos CRDT de estado \cite{shapiro2011crdt}. (iii) dava o mesmo resultado com mais memória.}
+  {11 testes, um deles com as 5040 ordens de 7 mensagens; K1 \code{[PASS]} em três seeds (\code{V5\_*}) e depois
+    de um crash (\code{E1.md}).}
 
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
-  {O motor faz o flush das saídas (\code{acks=all}) e só depois o commit. O offset commitado é o low-water: o menor
-    offset ainda preso numa janela aberta ou à espera da sua vez (D4). Os duplicados são neutralizados pela idempotência de cada etapa. Há um
-    só motor por consumer group. O \code{telegraf-edge} também é at-least-once (\code{required\_acks = -1}).}
-  {(i) transações Kafka (exactly-once); (ii) at-most-once (commit antes de processar); (iii) commitar o offset lido.}
-  {O duplicado nasce num crash entre o flush e o commit: as saídas já estão no Kafka, mas os offsets não, e a
-    entrada é relida. Neutralizam-no: o merge pelo máximo da leaderboard, com notas e controlo relidos desde o
-    início (D5); o registo de janelas fechadas, restaurado do tópico compactado, em que a máscara transforma uma
-    leitura já contada em \code{dup} e não em contagem dupla; e as chaves determinísticas (\code{atleta|ws},
-    \code{atleta|ts}) com valores exatos (D12), que fazem a cópia sobrescrever-se na compaction e no InfluxDB (D9)
-    \cite{helland2012idempotence}. Com (iii), as leituras de uma janela aberta, que só existem em memória,
-    perder-se-iam num crash: commita-se o offset de que já não se precisa \cite{akidau2013millwheel}. (i) só
-    cobriria Kafka$\to$Kafka. O Telegraf e o InfluxDB são at-least-once, por isso a idempotência a jusante é
-    precisa de qualquer forma. (ii) perde dados. O \code{main.py} usa \code{assign()}, que não reparte as
-    partições: dois motores leriam tudo, publicariam a dobrar e sobrescreveriam os commits um do outro. Por isso o
-    serviço tem \code{container\_name} fixo (o Compose recusa \code{--scale}). No edge, uma métrica sem confirmação
-    é reenviada, e a cópia, com o mesmo measurement, tags e timestamp, sobrescreve-se.}
-  {\code{test\_crash\_and\_replay} (3 pontos de crash, dois ritmos de replay) e as variantes \code{crash-*} de
-    \code{check\_other\_seeds.py} em 7 seeds; \code{test\_restored\_window\_and\_low\_water\_commit}; edge:
-    \code{metrics\_written=20}, \code{write\_errors=0}. E1 (\code{evidence/E1.md}): motor morto 41 s a meio da bateria,
-    558 mensagens por confirmar no kill, 72 janelas recuperadas, 4312 contadas antes + 5171 depois = 9483, e
-    \code{verify} com tudo \code{[PASS]}. E3 (\code{evidence/E3.md}): offsets da telemetria a 0 depois da bateria,
-    \code{ok} 0, \code{late} 27, \code{dup} 9511 e conteúdo igual; a meio da bateria, 4312 + 5171 = 9483.}
+  {O motor publica as saídas, espera pela confirmação (\code{acks=all}) e só depois faz commit, não do offset lido
+    mas do low-water: o menor de que ainda precisa. Há um só motor por consumer group.}
+  {(i) transações Kafka; (ii) commit antes de processar; (iii) commit do offset lido.}
+  {O duplicado nasce num crash \emph{entre o flush e o commit}: as saídas já estão no Kafka, os offsets não, e a
+    entrada é relida. Cada etapa neutraliza-o \cite{helland2012idempotence}: nas janelas, a máscara dos slots,
+    recuperada do tópico compactado (D7), transforma a leitura repetida em \code{dup}; no leaderboard, o merge (D5);
+    nas saídas, a chave e o valor são os mesmos (D12), e a cópia sobrepõe-se na compactação e no InfluxDB (D9). Com
+    (iii) perdiam-se as leituras das janelas abertas, que só existem em memória: confirma-se o menor offset ainda por
+    guardar \cite{kreps2011kafka}. (ii) perde dados. (i) só cobre Kafka$\to$Kafka; o Telegraf repete escritas, e a
+    idempotência seria precisa na mesma.}
+  {E1: motor morto com 558 mensagens por confirmar, $4312$ contadas antes $+\,5171$ depois $=9483$, \code{verify} todo
+    \code{[PASS]}. E3: offsets a zero, 0 \code{ok}, 9511 \code{dup} e conteúdo igual (\code{E1.md}, \code{E3.md}).}
 
 \ddr{D7}{Tópicos compactados para estado derivado}
   {Janelas, late e leaderboard são compactados, com segmentos de 60\,s (\code{segment.ms}) e limpeza
@@ -242,18 +205,18 @@ Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e G
     6.ª e 16.ª leituras (\code{evidence/V6\_webhook.txt}, \code{E4\_webhook.txt}).}
 
 \ddr{D12}{Aritmética inteira nas estatísticas das janelas}
-  {Cada valor é convertido para inteiro na escala das suas casas decimais (velocidade $\times100$,
-    batimento $\times10$, aceleração $\times100$, com \code{round}). Somas e máximos são inteiros, e a média faz
-    uma só divisão no fecho da janela. Numa janela vazia, as estatísticas são \code{null} (não há dados).}
-  {(i) somar \code{float} à medida que as leituras chegam; (ii) \code{decimal.Decimal}.}
-  {A soma em vírgula flutuante não é associativa: $(0.1+0.2)+0.3 \neq 0.1+(0.2+0.3)$ \cite{goldberg1991floating}.
-    Como as partições se intercalam de forma diferente em cada execução, e num replay depois de um crash, a mesma
-    janela daria médias diferentes no último bit. A saída deixaria de ser determinista: o valor publicado para a
-    chave \code{atleta|ws} mudaria entre a execução original e o replay. A soma de inteiros é exata, logo
-    comutativa e associativa. \code{Decimal} resolveria o mesmo problema, mas é mais lento e não seria
-    serializável em JSON sem conversão.}
-  {\code{test\_counts\_and\_stats\_are\_exact}; teste nosso em que as 720 ordens de chegada de 6 leituras dão
-    exatamente a mesma média (o mesmo teste confirma que, em \code{float}, a soma depende da ordem).}
+  {Cada valor passa a inteiro na escala das suas casas decimais (velocidade $\times100$, batimento $\times10$,
+    aceleração $\times100$). Somas e máximos são inteiros, e a média faz uma só divisão, no fecho. Numa janela vazia,
+    as estatísticas são \code{null}.}
+  {(i) somar \code{float}; (ii) \code{decimal.Decimal}; (iii) ordenar as leituras antes de somar.}
+  {Cada soma em vírgula flutuante arredonda, e o erro depende da ordem: $(0.1+0.2)+0.3 \neq 0.1+(0.2+0.3)$
+    \cite{goldberg1991floating}. As partições intercalam-se de forma diferente em cada execução e em cada replay, por
+    isso com (i) a mesma janela podia dar médias diferentes no último bit. Aqui importa porque a idempotência (D6)
+    conta com a cópia ser \emph{igual} ao original: senão, o valor guardado numa janela dependia de ter havido ou não um
+    crash. A soma de inteiros é exata em qualquer ordem. (ii) também era exato, mas mais lento e sem conversão direta para JSON; (iii) obrigava a
+    guardar todas as leituras da janela.}
+  {\code{test\_counts\_and\_stats\_are\_exact}; as 720 ordens de 6 leituras dão a mesma média, e em \code{float} não;
+    E3: conteúdo das janelas igual antes e depois de reler tudo.}
 
 \ddr{D13}{Contentores, imagens fixas, segredos e plataforma como código}
   {Um contentor por componente, com as versões da secção 3.1; \code{unless-stopped} e ordem de arranque por
