@@ -1,0 +1,125 @@
+# V8: ensaio final a partir do zip, numa pasta nova e com a plataforma limpa
+# 2026-12-12; zip feito do dev em 606ab04; Windows 11 (Docker Desktop, linux/amd64). Nada foi corrigido a mao.
+# Horas em UTC. As tres baterias sem perturbacoes (seeds 11, 2026 e 7) estao em V5_verify_*.txt.
+
+## 1. Arranque limpo (V3.2): docker compose down -v; make_token.py; docker compose up -d --build (50 s)
+$ docker compose ps -a
+NAME                       STATUS
+nazare-alarms-init-1       Exited (0) About a minute ago
+nazare-explorer            Up About a minute
+nazare-grafana             Up About a minute
+nazare-influxdb3           Up About a minute (healthy)
+nazare-influxdb3-init-1    Exited (0) About a minute ago
+nazare-kafka               Up About a minute (healthy)
+nazare-kafka-init-1        Exited (0) About a minute ago
+nazare-scoring-engine      Up About a minute
+nazare-telegraf-edge-1     Up About a minute
+nazare-telegraf-ingest-1   Up About a minute
+nazare-webhook             Up About a minute
+
+## 2. Segundo arranque (V3.3): docker compose up -d, outra vez sem erros
+$ docker compose ps -a
+NAME                       STATUS
+nazare-alarms-init-1       Exited (0) 58 seconds ago
+nazare-explorer            Up 2 minutes
+nazare-grafana             Up 2 minutes
+nazare-influxdb3           Up 2 minutes (healthy)
+nazare-influxdb3-init-1    Exited (0) About a minute ago
+nazare-kafka               Up 2 minutes (healthy)
+nazare-kafka-init-1        Exited (0) 46 seconds ago
+nazare-scoring-engine      Up 2 minutes
+nazare-telegraf-edge-1     Up 2 minutes
+nazare-telegraf-ingest-1   Up 2 minutes
+nazare-webhook             Up 2 minutes
+
+## 3. Alarmes nos dois arranques (V4): criados no primeiro, 'exists' no segundo
+$ docker compose logs alarms-init   (linhas encurtadas)
+ok       influxdb3 install package influxdata-plugin-utils>=0.3.0 requests httpx twilio
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/notifier/notifier_plugin.py --trigger-spec request:notify notifier
+         Trigger notifier created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_telemetry ...
+         Trigger hr_critical created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_window ...
+         Trigger signal_lost created successfully
+ok       influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:buoy_conditions ...
+         Trigger hs_advisory created successfully
+alarms are ready
+ok       influxdb3 install package influxdata-plugin-utils>=0.3.0 requests httpx twilio
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/notifier/notifier_plugin.py --trigger-spec request:notify notifier
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_telemetry ...
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:athlete_window ...
+exists   influxdb3 create trigger --database nazare --path gh:influxdata/threshold_deadman_checks/threshold_deadman_checks_plugin.py --trigger-spec table:buoy_conditions ...
+alarms are ready
+
+## 4. Probe (V3.4)
+7 linhas com as_designed: true
+0 linhas com as_designed: false
+
+## 5. Topicos, tabelas depois da bateria e Grafana (V4, V6)
+$ kafka-topics.sh --list
+__consumer_offsets
+nazare.athlete.telemetry
+nazare.buoy.conditions
+nazare.heat.control
+nazare.leaderboard
+nazare.metrics.window
+nazare.platform.metrics
+nazare.ride.events
+nazare.telemetry.late
+$ SHOW TABLES   (so o schema iox)
+athlete_telemetry
+athlete_window
+buoy_conditions
+internal_agent
+internal_gather
+internal_memstats
+internal_serializer
+internal_write
+late_event
+leaderboard
+ride_score
+$ curl http://localhost:3000/api/health
+{
+  "database": "ok",
+  "version": "12.4.3",
+  "commit": "86c83248"
+}
+
+## 6. Ensaio da defesa (V7.1), comandos escritos no terminal pelo Emerson: seed 42, crash do motor a meio
+# docker compose down -v; make_token.py --force; up -d --build; simulator --seed 42 --heat-minutes 10 --speedup 4
+# noutro terminal: docker compose kill scoring-engine; docker compose start scoring-engine
+$ docker events (contentor nazare-scoring-engine)
+23:48:15 kill
+23:48:16 die 137
+23:48:50 start
+
+$ docker compose logs scoring-engine   (sem as linhas do cliente Kafka)
+2026-12-12 23:44:25,195 scoring-engine restored 0 closed windows from nazare.metrics.window
+2026-12-12 23:44:27,492 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-12 23:47:28,890 scoring-engine stats {'ok': 980, 'late': 0, 'dup': 2, 'ride_applied': 0, 'ride_ignored': 0} watermark=1797119310000 open_windows=16
+2026-12-12 23:47:58,955 scoring-engine stats {'ok': 2902, 'late': 5, 'dup': 11, 'ride_applied': 8, 'ride_ignored': 2} watermark=1797119430000 open_windows=16
+2026-12-12 23:48:50,556 scoring-engine restored 56 closed windows from nazare.metrics.window
+2026-12-12 23:48:50,773 scoring-engine started: telemetry=4 buoy=1 ride=2 control=1 partitions
+2026-12-12 23:49:20,830 scoring-engine stats {'ok': 4685, 'late': 12, 'dup': 17, 'ride_applied': 21, 'ride_ignored': 6} watermark=1797119755000 open_windows=8
+2026-12-12 23:49:50,835 scoring-engine stats {'ok': 6130, 'late': 20, 'dup': 20, 'ride_applied': 26, 'ride_ignored': 6} watermark=1797119875000 open_windows=0
+2026-12-12 23:50:21,290 scoring-engine stats {'ok': 6130, 'late': 23, 'dup': 20, 'ride_applied': 26, 'ride_ignored': 6} watermark=1797119950000 open_windows=0
+
+# Leitura: no topico nazare.metrics.window ha 160 janelas (8 atletas x 20), nenhuma repetida:
+#   antes do crash    56 janelas fechadas, 3351 leituras contadas (nao voltam a contar)
+#   depois do crash  104 janelas, 6130 leituras contadas (as novas e as relidas a partir do offset confirmado)
+#   total            3351 + 6130 = 9481 = contadas do K4
+# Uma das 160 esta vazia (a01, sinal perdido): e a que dispara o alarme A1; o K2 so conta as 159 com leituras.
+# ride_applied volta a 26 porque as notas e o heat.control sao relidos desde o inicio.
+$ docker compose --profile tools run --rm verify --seed 42 --heat-minutes 10
+[PASS] K1  8 rows on the leaderboard topic, expected 8
+[PASS] K2  159 counted windows, 0 differ from the reference
+[PASS] K3  29 late readings, reference 29, symmetric difference 0
+[PASS] K4  counted 9481 + late 29 = 9510, sent 9510
+[PASS] I1  9510 rows, expected 9510
+[PASS] I2  window sum 9481 + late 29 = 9510, sent 9510
+[PASS] I3  latest leaderboard row per athlete
+[PASS] A1  alert for ['a01']
+[PASS] A2  alert for ['a04']
+[PASS] A3  sea-state alert
+[PASS] G1  dashboard found: True, 4 panels, 4 with a query
+exit code: 0

@@ -453,3 +453,19 @@ Quando uma decisão alimenta uma entrada do Design Decision Register do relatór
 - **Referências:** autores, título, revista, volume, páginas e ano confirmados no Crossref para as que têm DOI. O artigo do Kafka (NetDB 2011) e o do Docker (Linux Journal) não foram confirmados por DOI; o do Kafka foi confirmado no próprio PDF. Procurámos no texto a afirmação citada: ordem só dentro da partição e offset do consumidor (Kreps); compactação por chave (Wang); event time (Akidau 2015); low watermark (Akidau 2013); indicadores de progresso (Li); comutativo, associativo e idempotente (Shapiro, na versão INRIA RR-7687); não associatividade (Goldberg). De Helland só vimos a introdução.
 - **D8 e D13 (do Gonçalo, a confirmar por ele na revisão):** citavam só uma norma do NIST e a Linux Journal, que não são revistas por pares. Cada um ganhou uma fonte que o é: Nam et al., USENIX ATC 2020 (ataques a partir de um contentor comprometido aos vizinhos da mesma rede; lido no texto) e Cito et al., MSR 2017 (a falta de versões fixas é o defeito mais comum nos Dockerfiles, 28,6%; visto só no resumo). As duas fontes antigas ficam como complemento.
 - **Evidência:** o PDF passa de 5 para 4 páginas (a última com menos de metade), sem linhas fora da margem nem citações por resolver.
+
+### #25 — Validação final a partir do zip e como se constrói a entrega
+- **Data:** 2026-12-12 · **Quem:** Emerson (o Gonçalo repete noutro sistema, V8.2) · **DDR:** — · **PR/Issue:** #20
+- **Decisão:**
+  1. O zip é feito com `git archive`, nunca a partir da pasta de trabalho. Só entram ficheiros que estão num commit, por isso `token.env`, `secrets/admin-token.json` e `__pycache__` não podem lá ir parar. A pasta `aulas/` fica de fora (`export-ignore`).
+  2. O relatório entra à parte, como `report.pdf` na raiz, porque o PDF não está no git:
+     ```
+     git archive --format=zip --add-file=report.pdf -o SIC_Nazare_2023108722_2024208164.zip main
+     ```
+     (`report.pdf` é a cópia de `report/relatorio.pdf`, acabado de compilar com `latexmk`.)
+  3. O zip entregue sai do `main`, depois do PR `dev` → `main`. O V1 repete-se nesse zip.
+  4. As evidências `V5_verify_*` são substituídas pelas de hoje: as antigas eram de 2026-12-01, antes da correção do motor do PR #48.
+- **Alternativas:** comprimir a pasta no Explorador (levaria o token, o `.git` e ficheiros do OneDrive); versionar o PDF (ficava desatualizado em relação ao `.tex`).
+- **Porquê:** o guia pede que o ensaio se faça a partir do arquivo, numa pasta nova, sem corrigir nada à mão (V8.1). É assim que a equipa docente vai abrir o trabalho.
+- **O que o ensaio mostrou fora do código:** a porta 3000 estava ocupada por um contentor de outro projeto, que arranca sozinho com o Docker, e o comando do guia para ver as portas (`Get-NetTCPConnection`) não o mostrou. Antes da defesa, confirmar com `docker ps` que 3000, 8181, 8888 e 9094 estão livres.
+- **Evidência:** `evidence/V1_package.txt`; `evidence/V5_verify_seed11.txt`, `V5_verify_seed2026.txt` e `V5_verify_seed7.txt` (tudo `[PASS]`, à primeira); `evidence/V8_rehearsal.txt` (arranque, segundo `up`, probe e o ensaio com a seed 42, com crash do motor a meio da bateria). Testes do motor repetidos na cópia do zip: 39 OK e `all runs passed`, também com as seeds 11, 42 e 777.
