@@ -1,0 +1,18 @@
+# V1 (guia de validacao): conteudo do zip, antes de arrancar alguma coisa
+# 2026-12-12; zip de ensaio feito do dev em 606ab04 (decisao #25), descompactado numa pasta nova; Windows 11, PowerShell 7
+# O zip entregue e feito do main com o mesmo comando; a verificacao repete-se nessa altura
+
+## V1.1 ficheiros em falta (nada = nenhum)
+ficheiros em evidence/: 61
+E1..E4.md e A_probe.json: True True True True True
+## V1.2 token.env, secrets\admin-token.json (False False)
+False False
+ficheiros com token (nada = nenhum):
+pastas a mais (nada = nenhuma):
+## V1.3 paginas do report.pdf
+Pages:           4
+## V1.4 dashboard (uid, paineis, paineis com query)
+nazare-heat 4 4
+## V1.5 compose.yaml, padroes proibidos (nada = nenhum)
+## V1.6 CRLF no setup.sh (False)
+False
