@@ -1,0 +1,22 @@
+# E3b: when each window was published (CreateTime on nazare.metrics.window, UTC). Engine stopped 19:37:29.1, started 19:38:06.1
+# telemetry end offset (kafka-get-offsets.sh --time): at the stop 4931, at the start 7300; committed at the stop 4331 (E3b_snapshot.txt)
+window [  0, 30) s  closes at event  50 s  8 messages  published 19:36:23.511
+window [ 30, 60) s  closes at event  80 s  8 messages  published 19:36:31.009
+window [ 60, 90) s  closes at event 110 s  8 messages  published 19:36:38.510
+window [ 90,120) s  closes at event 140 s  8 messages  published 19:36:46.009
+window [120,150) s  closes at event 170 s  8 messages  published 19:36:53.512
+window [150,180) s  closes at event 200 s  8 messages  published 19:37:01.008
+window [180,210) s  closes at event 230 s  8 messages  published 19:37:08.635
+window [210,240) s  closes at event 260 s  8 messages  published 19:37:16.010
+window [240,270) s  closes at event 290 s  8 messages  published 19:37:23.512
+window [270,300) s  closes at event 320 s  8 messages  published 19:38:07.144
+window [300,330) s  closes at event 350 s  8 messages  published 19:38:07.147
+window [330,360) s  closes at event 380 s  8 messages  published 19:38:07.151
+window [360,390) s  closes at event 410 s  8 messages  published 19:38:07.154
+window [390,420) s  closes at event 440 s  8 messages  published 19:38:07.158
+window [420,450) s  closes at event 470 s  8 messages  published 19:38:08.516
+window [450,480) s  closes at event 500 s  8 messages  published 19:38:15.994
+window [480,510) s  closes at event 530 s  8 messages  published 19:38:23.510
+window [510,540) s  closes at event 560 s  8 messages  published 19:38:30.992
+window [540,570) s  closes at event 590 s  8 messages  published 19:38:38.508
+window [570,600) s  closes at event 620 s  8 messages  published 19:38:46.007

@@ -1,0 +1,41 @@
+# E4: telegraf-ingest buffer, from its own internal metrics (every 10 s), written to its log by evidence/E4/e4_internal.conf
+# $ docker compose logs --no-log-prefix telegraf-ingest | grep -E '^internal_(write|gather),'
+# buffer      = internal_write.buffer_size of the influxdb_v3 output (read from Kafka, not yet written to InfluxDB)
+# added/written/dropped = internal_write counters of the influxdb_v3 output (cumulative)
+# tel_gathered = internal_gather.metrics_gathered of the 'telemetry' kafka_consumer input (cumulative)
+# influxdb3-core stopped at 23:49:15, started at 23:50:11 (healthy 23:50:17); max_undelivered_messages (telemetry) = 2000
+
+time      buffer   added  written dropped tel_gathered
+23:48:00       0       0        0       0            0
+23:48:10       0      19       19       0            0
+23:48:20       0      38       38       0            0
+23:48:30       0      57       57       0            0
+23:48:40     121     703      582       0          611
+23:48:50     119    1381     1262       0         1253
+23:49:00     126    2077     1951       0         1898
+23:49:10     127    2770     2643       0         2542
+23:49:20     394    3465     3071       0         3181
+23:49:30    1085    4156     3071       0         3824
+23:49:40    1751    4822     3071       0         4450
+23:49:50    2153    5224     3071       0         4805
+23:50:00    2209    5280     3071       0         4805
+23:50:10    2255    5326     3071       0         4805
+23:50:20     114    7501     7387       0         6943
+23:50:30     112    8188     8076       0         7579
+23:50:40     113    8884     8771       0         8224
+23:50:50     117    9566     9449       0         8866
+23:51:00     114   10258    10144       0         9510
+23:51:10       3   10321    10318       0         9537
+23:51:20       1   10350    10349       0         9538
+23:51:30       0   10374    10374       0         9538
+23:51:40       0   10393    10393       0         9538
+23:51:50       0   10412    10412       0         9538
+23:52:00       0   10431    10431       0         9538
+23:52:10       0   10450    10450       0         9538
+23:52:20       0   10469    10469       0         9538
+23:52:30       0   10488    10488       0         9538
+23:52:40       0   10507    10507       0         9538
+23:52:50       0   10526    10526       0         9538
+23:53:00       0   10545    10545       0         9538
+
+# buffer_limit (metric_buffer_limit) = 50000

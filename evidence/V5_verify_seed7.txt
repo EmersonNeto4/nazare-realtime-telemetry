@@ -1,0 +1,19 @@
+# Checkpoint C (V5): seed 7, plataforma limpa (down -v, make_token.py, up -d --build), a partir do zip de ensaio
+# zip feito do dev em 606ab04; Windows 11 (Docker Desktop, linux/amd64); fim da bateria 2026-12-12T22:43:47Z
+# jobs kafka-init, influxdb3-init, alarms-init: exited (0)
+# docker compose --profile run run --rm simulator --seed 7 --heat-minutes 10 --speedup 4   (done: 9713 messages sent, exit 0)
+# espera de 90 s depois do fim do simulator; primeira tentativa do verify
+# substitui a corrida de 2026-12-01, anterior a correcao do motor de 2026-12-02 (PR #48)
+$ docker compose --profile tools run --rm verify --seed 7 --heat-minutes 10
+[PASS] K1  8 rows on the leaderboard topic, expected 8
+[PASS] K2  159 counted windows, 0 differ from the reference
+[PASS] K3  35 late readings, reference 35, symmetric difference 0
+[PASS] K4  counted 9475 + late 35 = 9510, sent 9510
+[PASS] I1  9510 rows, expected 9510
+[PASS] I2  window sum 9475 + late 35 = 9510, sent 9510
+[PASS] I3  latest leaderboard row per athlete
+[PASS] A1  alert for ['a07']
+[PASS] A2  alert for ['a02']
+[PASS] A3  sea-state alert
+[PASS] G1  dashboard found: True, 4 panels, 4 with a query
+exit code: 0

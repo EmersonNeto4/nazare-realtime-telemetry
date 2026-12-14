@@ -1,0 +1,76 @@
+# telegraf-ingest during E2: every warning/error line (start-up info lines removed)
+# influxdb3-core stopped at 23:35:00, started at 23:35:56 (healthy 23:36:02). flush_interval = 2 s.
+# 27 failed flushes (each logged twice: by the output and by the agent), no 'dropped' metrics.
+$ docker compose logs --no-log-prefix telegraf-ingest | grep -E 'E!|W!'
+2026-11-30T23:35:02Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:02Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:04Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:04Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:06Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:06Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:08Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:08Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:10Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:10Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:12Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:12Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:14Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:14Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:16Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:16Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:18Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:18Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:20Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:20Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:22Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:22Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:24Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:24Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:26Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:26Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:28Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:28Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:30Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:30Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:32Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:32Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:34Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:34Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:36Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:36Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:38Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:38Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:40Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:40Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:42Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:42Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:44Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:44Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:46Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:46Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:48Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:48Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:50Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:50Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:52Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:52Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:54Z E! [outputs.influxdb_v3::influxdb3] Writing to "http://influxdb3-core:8181" failed: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:54Z E! [agent] Error writing to outputs.influxdb_v3::influxdb3: Post "http://influxdb3-core:8181/api/v3/write_lp?db=nazare": dial tcp: lookup influxdb3-core on 127.0.0.11:53: no such host
+2026-11-30T23:35:58Z W! [agent] ["outputs.influxdb_v3::influxdb3"] did not complete within its flush interval
+2026-11-30T23:36:00Z W! [agent] ["outputs.influxdb_v3::influxdb3"] did not complete within its flush interval
+
+# influxdb3-core after start: the triggers resume by themselves (no plugin download)
+2026-11-30T23:35:57.066563Z  INFO influxdb3_processing_engine::scheduler: starting processing engine scheduler self.node_id="nazare" worker_count=1
+2026-11-30T23:35:59.112987Z  INFO influxdb3_py_api::system_py: processing engine: [a4f7b2d4-8514-4e4b-bb44-a708bcf086e4] Starting writes process
+2026-11-30T23:35:59.113030Z  INFO influxdb3_py_api::system_py: processing engine: [af9b7356-2068-49bb-8454-4a6feae07a35] Starting writes process
+2026-11-30T23:35:59.113057Z  INFO influxdb3_py_api::system_py: processing engine: [2d5318b9-c6e0-4091-9a17-d44bc567e729] Starting writes process
+2026-11-30T23:35:59.113213Z  INFO influxdb3_py_api::system_py: processing engine: [2d5318b9-c6e0-4091-9a17-d44bc567e729] Field conditions: [('hs_m', '>', <built-in function gt>, 8, 'WARN')]
+2026-11-30T23:35:59.113287Z  INFO influxdb3_py_api::system_py: processing engine: [a4f7b2d4-8514-4e4b-bb44-a708bcf086e4] Field conditions: [('hr_bpm', '>', <built-in function gt>, 185, 'CRITICAL')]
+
+# webhook: every alert of the heat (all arrived after the restart)
+$ docker compose exec -T webhook cat /data/alerts.jsonl
+{"received": "2026-11-30T23:36:01+00:00", "path": "/alert", "body": {"message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.19 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"}}
+{"received": "2026-11-30T23:36:01+00:00", "path": "/alert", "body": {"message": "[ERROR] signal_lost: menos de 20 leituras numa janela de 30 s (count 0) em athlete_window:count:ERROR:athlete_id=a03:heat_id=H1"}}
+{"received": "2026-11-30T23:36:01+00:00", "path": "/alert", "body": {"message": "[WARN] hs_advisory: altura significativa acima de 8 m em 3 leituras seguidas da boia (ultima 10.09 m) em buoy_conditions:hs_m:WARN:buoy_id=b01"}}
+{"received": "2026-11-30T23:36:01+00:00", "path": "/alert", "body": {"message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 194.3) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a05:heat_id=H1:phase=wipeout"}}
+{"received": "2026-11-30T23:36:01+00:00", "path": "/alert", "body": {"message": "[CRITICAL] hr_critical: FC acima de 185 bpm em 10 leituras seguidas (ultima 192.8) em athlete_telemetry:hr_bpm:CRITICAL:athlete_id=a05:heat_id=H1:phase=wipeout"}}

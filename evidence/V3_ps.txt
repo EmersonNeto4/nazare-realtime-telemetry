@@ -1,0 +1,46 @@
+# V3.2 / V3.3 - clean start with one command (Checkpoint A, issue #33)
+# 2026-11-30T22:46:41Z - macOS arm64, Docker 28.5.1, branch chore/checkpoint-a (048f6f6)
+# before: docker compose down -v ; python scripts/make_token.py --force
+
+$ docker compose up -d --build
+$ docker compose ps -a
+NAME                       IMAGE                                     COMMAND                  SERVICE              CREATED          STATUS                      PORTS
+nazare-alarms-init-1       influxdb:3.12-core                        "bash /setup/setup.s…"   alarms-init          34 seconds ago   Exited (0) 22 seconds ago   
+nazare-explorer            influxdata/influxdb3-ui:1.11.0            "/app-root/entrypoin…"   influxdb3-explorer   35 seconds ago   Up 29 seconds               127.0.0.1:8888->8080/tcp
+nazare-grafana             grafana/grafana-oss:12.4.3                "/run.sh"                grafana              35 seconds ago   Up 29 seconds               127.0.0.1:3000->3000/tcp
+nazare-influxdb3           influxdb:3.12-core                        "/usr/bin/entrypoint…"   influxdb3-core       35 seconds ago   Up 34 seconds (healthy)     127.0.0.1:8181->8181/tcp
+nazare-influxdb3-init-1    influxdb:3.12-core                        "bash /setup/setup.s…"   influxdb3-init       35 seconds ago   Exited (0) 28 seconds ago   
+nazare-kafka               bitnamilegacy/kafka:4.0.0-debian-12-r10   "/opt/bitnami/script…"   kafka                35 seconds ago   Up 34 seconds (healthy)     127.0.0.1:9094->9094/tcp
+nazare-kafka-init-1        bitnamilegacy/kafka:4.0.0-debian-12-r10   "/bin/bash -c 'set -…"   kafka-init           35 seconds ago   Exited (0) 13 seconds ago   
+nazare-scoring-engine      nazare-scoring-engine:1.0                 "python -u main.py"      scoring-engine       34 seconds ago   Up 13 seconds               
+nazare-telegraf-edge-1     telegraf:1.40                             "/usr/bin/tini -- /e…"   telegraf-edge        34 seconds ago   Up 13 seconds               8092/udp, 8125/udp, 8094/tcp
+nazare-telegraf-ingest-1   telegraf:1.40                             "/usr/bin/tini -- /e…"   telegraf-ingest      34 seconds ago   Up 13 seconds               8092/udp, 8125/udp, 8094/tcp
+nazare-webhook             nazare-webhook:1.0                        "python -u webhook_r…"   webhook              35 seconds ago   Up 34 seconds               
+
+$ docker compose up -d        # second start (V3.3)
+$ docker compose ps -a
+NAME                       IMAGE                                     COMMAND                  SERVICE              CREATED          STATUS                              PORTS
+nazare-alarms-init-1       influxdb:3.12-core                        "bash /setup/setup.s…"   alarms-init          44 seconds ago   Exited (0) 7 seconds ago            
+nazare-explorer            influxdata/influxdb3-ui:1.11.0            "/app-root/entrypoin…"   influxdb3-explorer   45 seconds ago   Up 38 seconds                       127.0.0.1:8888->8080/tcp
+nazare-grafana             grafana/grafana-oss:12.4.3                "/run.sh"                grafana              45 seconds ago   Up 38 seconds                       127.0.0.1:3000->3000/tcp
+nazare-influxdb3           influxdb:3.12-core                        "/usr/bin/entrypoint…"   influxdb3-core       45 seconds ago   Up 44 seconds (healthy)             127.0.0.1:8181->8181/tcp
+nazare-influxdb3-init-1    influxdb:3.12-core                        "bash /setup/setup.s…"   influxdb3-init       45 seconds ago   Exited (0) 8 seconds ago            
+nazare-kafka               bitnamilegacy/kafka:4.0.0-debian-12-r10   "/opt/bitnami/script…"   kafka                45 seconds ago   Up 44 seconds (healthy)             127.0.0.1:9094->9094/tcp
+nazare-kafka-init-1        bitnamilegacy/kafka:4.0.0-debian-12-r10   "/bin/bash -c 'set -…"   kafka-init           45 seconds ago   Exited (0) Less than a second ago   
+nazare-scoring-engine      nazare-scoring-engine:1.0                 "python -u main.py"      scoring-engine       44 seconds ago   Up 22 seconds                       
+nazare-telegraf-edge-1     telegraf:1.40                             "/usr/bin/tini -- /e…"   telegraf-edge        44 seconds ago   Up 22 seconds                       8092/udp, 8125/udp, 8094/tcp
+nazare-telegraf-ingest-1   telegraf:1.40                             "/usr/bin/tini -- /e…"   telegraf-ingest      44 seconds ago   Up 22 seconds                       8092/udp, 8125/udp, 8094/tcp
+nazare-webhook             nazare-webhook:1.0                        "python -u webhook_r…"   webhook              45 seconds ago   Up 44 seconds                       
+
+$ docker inspect -f '{{.Name}} RestartCount={{.RestartCount}}' $(docker compose ps -aq)
+nazare-alarms-init-1 RestartCount=0
+nazare-explorer RestartCount=0
+nazare-grafana RestartCount=0
+nazare-influxdb3 RestartCount=0
+nazare-influxdb3-init-1 RestartCount=0
+nazare-kafka RestartCount=0
+nazare-kafka-init-1 RestartCount=0
+nazare-scoring-engine RestartCount=0
+nazare-telegraf-edge-1 RestartCount=0
+nazare-telegraf-ingest-1 RestartCount=0
+nazare-webhook RestartCount=0

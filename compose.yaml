@@ -48,7 +48,7 @@ services:
       KAFKA_CFG_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
     volumes:
       - kafka-data:/bitnami/kafka
-    networks: [default]   # TODO 1: replace by the zones of your design (field, stream, storage)
+    networks: [field, stream]          # D8: the only service in the field zone that producers can reach
     healthcheck:
       test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server kafka:9092 --list > /dev/null"]
       start_period: 30s
@@ -75,13 +75,61 @@ services:
         $$T --topic nazare.telemetry.late    --partitions 1 $$C
         $$T --topic nazare.leaderboard       --partitions 1 $$C
         kafka-topics.sh --bootstrap-server kafka:9092 --list
-    networks: [default]   # TODO 1
+    networks: [stream]                 # D8: trusted set-up job, talks only to Kafka
     depends_on:
       kafka:
         condition: service_healthy
 
-  # TODO 2: scoring-engine
-  # TODO 3: telegraf-ingest (consumes the eight topics, writes to InfluxDB) and telegraf-edge (platform metrics -> Kafka)
+  # TODO 2: the stream processor (scoring_engine/). Kafka in, Kafka out: it never talks to InfluxDB.
+  # restart: main.py crashes on purpose when a produce fails ("the supervisor restarts us", nothing was committed);
+  # Docker is that supervisor. The replay after the restart is harmless (D6).
+  scoring-engine:
+    build: ./scoring_engine
+    image: nazare-scoring-engine:1.0
+    container_name: nazare-scoring-engine   # fixed name = compose refuses to scale it: exactly one engine (D6).
+                                            #   main.py uses assign(), not subscribe(): Kafka does not split the
+                                            #   partitions, so a second engine would read them all, publish every
+                                            #   output twice and overwrite the other engine's commits
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    networks: [stream]                 # D8: Kafka only
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  # TODO 3a: INGEST agent - consumes seven topics (inputs.kafka_consumer, contract 4.4) and writes to InfluxDB 3.
+  # nazare.heat.control has no measurement in the contract and is not ingested (DECISIONS #11).
+  # The only bridge between the stream and the storage zone. No container_name, as in PL09: it can be scaled.
+  telegraf-ingest:
+    image: telegraf:1.40
+    restart: unless-stopped
+    env_file:
+      - token.env          # INFLUX3_TOKEN for outputs.influxdb_v3; never written in telegraf/ingest.conf
+    environment:
+      INFLUX_URL: http://influxdb3-core:8181
+      INFLUX_DATABASE: nazare
+    volumes:
+      - ./telegraf/ingest.conf:/etc/telegraf/telegraf.conf:ro
+    networks: [stream, storage]        # D8: reads Kafka (stream), writes InfluxDB (storage)
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      influxdb3-init:                  # the database and the alarm tables exist before the first write
+        condition: service_completed_successfully
+
+  # TODO 3b: EDGE agent - publishes its own metrics (inputs.internal) to nazare.platform.metrics.
+  # It does not know that InfluxDB exists: no token, no storage zone. No container_name (as the ingest): the stable
+  # value of the 'host' tag (the Kafka key) comes from 'hostname' in telegraf/edge.conf, not from the container name.
+  telegraf-edge:
+    image: telegraf:1.40
+    restart: unless-stopped
+    volumes:
+      - ./telegraf/edge.conf:/etc/telegraf/telegraf.conf:ro
+    networks: [stream]                 # D8: Kafka only
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
 
   simulator:
     build: ./simulator
@@ -91,7 +139,7 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       SEED: "2026"
       HEAT_MINUTES: "10"
-    networks: [default]   # TODO 1
+    networks: [field]                  # D8: untrusted producer, reaches the broker and nothing else
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -118,7 +166,7 @@ services:
     volumes:
       - influxdb3-data:/var/lib/influxdb3
       - influxdb3-plugins:/plugins
-    networks: [default]   # TODO 1
+    networks: [storage]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8181/health"]
       interval: 10s
@@ -138,7 +186,7 @@ services:
     volumes:
       - explorer-db:/db
       - ./explorer/config:/app-root/config:ro
-    networks: [default]   # TODO 1
+    networks: [storage]
     depends_on:
       influxdb3-core:
         condition: service_healthy
@@ -156,7 +204,7 @@ services:
       INFLUX_DATABASE: nazare
     volumes:
       - ./scripts/setup/setup.sh:/setup/setup.sh:ro
-    networks: [default]   # TODO 1
+    networks: [storage]                # D8: set-up jobs live in the storage zone (section 3)
     depends_on:
       influxdb3-core:
         condition: service_healthy
@@ -175,7 +223,7 @@ services:
       WEBHOOK_URL: http://webhook:8080/alert
     volumes:
       - ./scripts/setup/setup.sh:/setup/setup.sh:ro
-    networks: [default]   # TODO 1
+    networks: [storage]
     depends_on:
       influxdb3-init:
         condition: service_completed_successfully
@@ -200,7 +248,7 @@ services:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./dashboard:/var/lib/grafana/dashboards:ro
-    networks: [default]   # TODO 1
+    networks: [storage]
     depends_on:
       influxdb3-core:
         condition: service_healthy
@@ -212,14 +260,14 @@ services:
     restart: unless-stopped
     volumes:
       - alerts:/data
-    networks: [default]   # TODO 1
+    networks: [storage]                # reached by the Processing Engine plugins inside influxdb3-core
 
   # Isolation probe: a throw-away container in the FIELD zone that tries to reach every other service.
   probe:
     build: ./scripts/probe
     image: nazare-probe:1.0
     profiles: ["tools"]
-    networks: [default]   # TODO 1
+    networks: [field]                  # D8: tests what a producer can reach
 
   # Verification job: compares Kafka, InfluxDB and the webhook with the reference results.
   verify:
@@ -236,7 +284,7 @@ services:
       INFLUX_DATABASE: nazare
       WEBHOOK_URL: http://webhook:8080/alerts
       GRAFANA_URL: http://grafana:3000
-    networks: [default]   # TODO 1
+    networks: [stream, storage]        # D8: reads Kafka (stream) and InfluxDB/webhook/Grafana (storage); never field
 
 secrets:
   admin-token:
@@ -256,6 +304,15 @@ volumes:
   alerts:
     name: nazare-alerts
 
+# Three network zones (TODO 1, decision D8). A container only reaches, and only resolves the names of, services that
+# share at least one network with it. The only platform services in two zones (the bridges) are kafka
+# (field-stream) and telegraf-ingest (stream-storage). verify also joins stream and storage, but it is a trusted
+# verification job (profile tools) and never enters the field.
 networks:
-  default:
-    name: nazare-net     # TODO 1: replace by three named networks
+  field:                 # untrusted producers (simulator, probe) + kafka
+    name: nazare-field
+    internal: true       # no route to the outside world: a producer can talk to the broker and to nothing else
+  stream:                # kafka, scoring-engine, telegraf agents. Not internal: kafka publishes 9094 to the host, and
+    name: nazare-stream  #   with field internal, stream is kafka's only non-internal network (needed to publish a port)
+  storage:               # influxdb3-core, explorer, grafana, webhook, set-up jobs. Not internal: influxdb3-core
+    name: nazare-storage #   downloads the plugins (GitHub, PyPI) and published ports need a non-internal network

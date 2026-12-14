@@ -1,0 +1,79 @@
+== antes (2026-12-02 19:04:47 UTC)
+group scoring-engine (topic partition committed end lag):
+  nazare.athlete.telemetry 0 2408 2408 0
+  nazare.athlete.telemetry 1 2314 2314 0
+  nazare.athlete.telemetry 2 1201 1201 0
+  nazare.athlete.telemetry 3 3615 3615 0
+  nazare.buoy.conditions 0 141 141 0
+telemetry: committed=9538 end=9538 lag=0
+kafka windows: published=160 keys=160 sha256=b2648248215dd70b
+kafka late: published=27 keys=27 sha256=816b123a1f46a6db
+kafka leaderboard: published=82 keys=8 sha256=6c76bc76be576dc1
+windows: sum of counts=9483
+influx athlete_telemetry: rows=9510 sha256=c536aa318933c823
+influx athlete_window: rows=160 sha256=9b216a657dd417bd
+influx late_event: rows=27 sha256=609e5bc224daba3f
+influx leaderboard: rows=82; latest per athlete: 1:a04=162 2:a08=150 3:a02=150 4:a03=140 5:a06=115 6:a05=99 7:a01=83 8:a07=81 sha256=426c9a15a3a2873d
+alerts: total=5 hr_critical=2 signal_lost=1 hs_advisory=2
+engine: 2026-12-02 18:55:18,134 scoring-engine restored 0 closed windows from nazare.metrics.window
+engine: 2026-12-02 19:04:53,930 scoring-engine stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238550000 open_windows=0
+same: {"kafka windows": "keys=160 sha256=b2648248215dd70b", "kafka late": "keys=27 sha256=816b123a1f46a6db", "kafka leaderboard": "keys=8 sha256=6c76bc76be576dc1", "influx athlete_telemetry": "rows=9510 sha256=c536aa318933c823", "influx athlete_window": "rows=160 sha256=9b216a657dd417bd", "influx late_event": "rows=27 sha256=609e5bc224daba3f", "influx leaderboard (latest row per athlete)": "426c9a15a3a2873d"}
+
+== depois (2026-12-02 19:12:30 UTC)
+group scoring-engine (topic partition committed end lag):
+  nazare.athlete.telemetry 0 0 2408 2408
+  nazare.athlete.telemetry 1 0 2314 2314
+  nazare.athlete.telemetry 2 0 1201 1201
+  nazare.athlete.telemetry 3 0 3615 3615
+  nazare.buoy.conditions 0 141 141 0
+telemetry: committed=0 end=9538 lag=9538
+kafka windows: published=160 keys=160 sha256=b2648248215dd70b
+kafka late: published=27 keys=27 sha256=816b123a1f46a6db
+kafka leaderboard: published=82 keys=8 sha256=6c76bc76be576dc1
+windows: sum of counts=9483
+influx athlete_telemetry: rows=9510 sha256=c536aa318933c823
+influx athlete_window: rows=160 sha256=9b216a657dd417bd
+influx late_event: rows=27 sha256=609e5bc224daba3f
+influx leaderboard: rows=82; latest per athlete: 1:a04=162 2:a08=150 3:a02=150 4:a03=140 5:a06=115 6:a05=99 7:a01=83 8:a07=81 sha256=426c9a15a3a2873d
+alerts: total=5 hr_critical=2 signal_lost=1 hs_advisory=2
+engine: 2026-12-02 18:55:18,134 scoring-engine restored 0 closed windows from nazare.metrics.window
+engine: 2026-12-02 19:05:48,378 scoring-engine stopping; stats {'ok': 9483, 'late': 27, 'dup': 28, 'ride_applied': 26, 'ride_ignored': 1}
+compared with the first snapshot:
+  EQUAL     kafka windows
+  EQUAL     kafka late
+  EQUAL     kafka leaderboard
+  EQUAL     influx athlete_telemetry
+  EQUAL     influx athlete_window
+  EQUAL     influx late_event
+  EQUAL     influx leaderboard (latest row per athlete)
+same: {"kafka windows": "keys=160 sha256=b2648248215dd70b", "kafka late": "keys=27 sha256=816b123a1f46a6db", "kafka leaderboard": "keys=8 sha256=6c76bc76be576dc1", "influx athlete_telemetry": "rows=9510 sha256=c536aa318933c823", "influx athlete_window": "rows=160 sha256=9b216a657dd417bd", "influx late_event": "rows=27 sha256=609e5bc224daba3f", "influx leaderboard (latest row per athlete)": "426c9a15a3a2873d"}
+
+== depois-do-start (2026-12-02 19:27:03 UTC)
+group scoring-engine (topic partition committed end lag):
+  nazare.athlete.telemetry 0 2408 2408 0
+  nazare.athlete.telemetry 1 2314 2314 0
+  nazare.athlete.telemetry 2 1201 1201 0
+  nazare.athlete.telemetry 3 3615 3615 0
+  nazare.buoy.conditions 0 141 141 0
+telemetry: committed=9538 end=9538 lag=0
+kafka windows: published=160 keys=160 sha256=b2648248215dd70b
+kafka late: published=54 keys=27 sha256=816b123a1f46a6db
+kafka leaderboard: published=136 keys=8 sha256=6c76bc76be576dc1
+windows: sum of counts=9483
+influx athlete_telemetry: rows=9510 sha256=c536aa318933c823
+influx athlete_window: rows=160 sha256=9b216a657dd417bd
+influx late_event: rows=27 sha256=609e5bc224daba3f
+influx leaderboard: rows=136; latest per athlete: 1:a04=162 2:a08=150 3:a02=150 4:a03=140 5:a06=115 6:a05=99 7:a01=83 8:a07=81 sha256=426c9a15a3a2873d
+alerts: total=5 hr_critical=2 signal_lost=1 hs_advisory=2
+engine: container running, started 2026-12-02T19:25:18.470211732Z
+engine: 2026-12-02 19:25:18,984 scoring-engine restored 160 closed windows from nazare.metrics.window
+engine: 2026-12-02 19:27:20,178 scoring-engine stats {'ok': 0, 'late': 27, 'dup': 9511, 'ride_applied': 26, 'ride_ignored': 1} watermark=1796238449500 open_windows=0
+compared with the first snapshot:
+  EQUAL     kafka windows
+  EQUAL     kafka late
+  EQUAL     kafka leaderboard
+  EQUAL     influx athlete_telemetry
+  EQUAL     influx athlete_window
+  EQUAL     influx late_event
+  EQUAL     influx leaderboard (latest row per athlete)
+same: {"kafka windows": "keys=160 sha256=b2648248215dd70b", "kafka late": "keys=27 sha256=816b123a1f46a6db", "kafka leaderboard": "keys=8 sha256=6c76bc76be576dc1", "influx athlete_telemetry": "rows=9510 sha256=c536aa318933c823", "influx athlete_window": "rows=160 sha256=9b216a657dd417bd", "influx late_event": "rows=27 sha256=609e5bc224daba3f", "influx leaderboard (latest row per athlete)": "426c9a15a3a2873d"}

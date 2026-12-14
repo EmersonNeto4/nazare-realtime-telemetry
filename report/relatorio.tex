@@ -1,6 +1,7 @@
 % =====================================================================================
 % Relatório — SIC 2026/27 — Nazaré big-wave telemetry
-% Limite: 8 páginas em PDF (inclui tudo). Compilar:  cd report ; latexmk -pdf relatorio.tex
+% Só o DDR (D1--D13), no máximo 4 páginas em PDF (enunciado de 24/11, Parte F). Sem capa (indicação do
+% professor); referências curtas. Compilar:  cd report ; latexmk -pdf relatorio.tex
 %
 % Convenções do rascunho:
 %   \todo{...}   nota interna (vermelho). Antes de entregar: \renewcommand{\todo}[1]{} e confirmar que nada falta.
@@ -21,6 +22,9 @@
 \usepackage{enumitem}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort]{natbib}
+\setlength{\bibsep}{0pt}
+\renewcommand{\bibfont}{\footnotesize}
 
 \graphicspath{{../figures/}{../evidence/}}
 \setlist{nosep}
@@ -33,188 +37,205 @@
 % Uma entrada do Design Decision Register
 %   \ddr{ID}{Título}{Escolha}{Alternativas}{Justificação}{Evidência}
 \newcommand{\ddr}[6]{%
-  \subsection*{#1 --- #2}
+  \par\medskip\noindent{\large\bfseries #1 --- #2}\par\smallskip
   \textbf{Escolha.} #3\par
   \textbf{Alternativas.} #4\par
   \textbf{Justificação.} #5\par
   \textbf{Evidência.} #6\par}
 
-\title{Telemetria em tempo real para uma competição de ondas gigantes na Nazaré\\
-  \large Sistemas de Informação na Cloud --- Trabalho Prático 2026/27}
-\author{Emerson Neto (n.º \todo{número}) \and Gonçalo \todo{apelido} (n.º \todo{número})}
-\date{Dezembro de 2026}
-
 \begin{document}
-\maketitle
-
-% -------------------------------------------------------------------------------------
-\section{Introdução}
-\resp{ambos}
-\todo{3--5 frases: o problema (três fontes de dados, três vistas, rede imperfeita, falhas de componentes),
-o que construímos e como está organizado o relatório. Os valores são sintéticos (secção 2 do enunciado).}
-
-% -------------------------------------------------------------------------------------
-\section{Arquitetura da solução}
-\resp{Gonçalo}
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=0.85\linewidth]{fig1_architecture.png}
-  \caption{Arquitetura final: contentores, zonas de rede (field, stream, storage) e fluxo de dados.
-    \todo{substituir pelo diagrama da NOSSA implementação final}}
-  \label{fig:arch}
-\end{figure}
-
-\todo{Parágrafo curto: zonas de rede e que serviço está em cada uma (detalhe em D8); os 8 tópicos;
-o scoring engine entre Kafka e InfluxDB; telegraf-ingest/edge; jobs de set-up (kafka-init, influxdb3-init, alarms-init);
-Grafana provisionado a partir de ficheiros. Versões das imagens efetivamente usadas (digests em \code{evidence/}).}
-
-% -------------------------------------------------------------------------------------
-\section{Design Decision Register}
-\resp{cada entrada é escrita por quem implementa a parte}
+\noindent{\Large\bfseries Nazaré big-wave telemetry: Design Decision Register}\\[2pt]
+Sistemas de Informação na Cloud 2026/27 --- Emerson Neto (n.º 2023108722) e Gonçalo Bento (n.º 2024208164)
 
 \ddr{D1}{Um log (Kafka) entre produtores e consumidores}
-  {\todo{Gonçalo}}
-  {\todo{simulador a escrever diretamente no engine ou no InfluxDB}}
-  {\todo{O que partiria sem o log? (replay, desacoplamento, back-pressure, vários consumidores). Fonte: \cite{kreps2011kafka}}}
-  {\todo{E1/E2/E3: o replay só é possível porque o log guarda os dados}}
+  {Todos os dados passam pelo Kafka: simulador $\to$ motor $\to$ tópicos derivados $\to$ \code{telegraf-ingest}
+    $\to$ InfluxDB. Nenhum produtor escreve diretamente no motor nem no InfluxDB.}
+  {(i) o simulador escreve no motor; (ii) o simulador ou o motor escrevem no InfluxDB.}
+  {O log é durável e cada consumidor tem o seu offset \cite{kreps2011kafka}. Com (i), um motor em baixo perdia
+    leituras, não havia replay depois de um crash (D6) e o produtor ficava preso ao ritmo do consumidor. Com (ii),
+    um InfluxDB parado perdia dados, não havia tempo de evento antes de guardar, e um produtor da \code{field}
+    precisava de chegar à \code{storage} (D8). O log também dá vários leitores independentes (motor, Telegraf,
+    \code{verify}).}
+  {E2: InfluxDB parado 56\,s, o Kafka guardou o atraso (lag 2954) e I1 deu 9510 linhas; E2b: $\approx$890
+    leituras ficaram no Kafka; E4: a heat publicada duas vezes deu os mesmos resultados (\code{evidence/E2*},
+    \code{E4*}).}
 
 \ddr{D2}{Chaves das mensagens e número de partições}
-  {\todo{Gonçalo}}
-  {\todo{sem chave (round-robin); 1 partição; 32 partições}}
-  {\todo{Porquê \code{athlete\_id} como chave? Que garantia dá (ordem por atleta) e qual não dá (ordem global)?
-    O que mudaria com 1 e com 32 partições? Fonte: \cite{kreps2011kafka,wang2015kafka}}}
-  {\todo{}}
+  {Chaves: \code{athlete\_id} na telemetria e nas notas, \code{buoy\_id}, \code{heat\_id}, \code{atleta|\allowbreak
+    window\_start}, \code{atleta|ts}, \code{athlete\_id} no leaderboard, \code{host}. Partições: telemetria e janelas
+    4, notas 2, os outros cinco 1.}
+  {(i) sem chave; (ii) 1 partição em todos; (iii) 32 partições.}
+  {O Kafka só ordena dentro de uma partição, e a chave fixa a partição \cite{kreps2011kafka}: as mensagens de um
+    atleta seguem por ordem de envio (o contador ``consecutivas'' do D11 precisa disso), sem ordem global. As
+    partições seguem o volume e a necessidade de ordem: telemetria e janelas são o grosso (4); as notas são poucas (2); a chave \code{athlete\_id} junta as revisões de uma onda numa partição, mas o motor não sabe a ordem entre partições nem face à telemetria, e o simulador entrega revisões fora de ordem: daí o merge pelo \code{(rev,\,\ldots)} (D5); boia,
+    controlo (\code{heat\_start} antes de \code{heat\_end}), late, leaderboard (a última escrita é o estado, D9) e
+    métricas são uma fonte ou precisam de ordem total (1). Com (i) perdia-se a ordem por atleta; (ii) tirava o
+    paralelismo; com (iii), 24 partições vazias e atletas sozinhos, e um silêncio de 45\,s só não parava a watermark
+    graças à regra de idle (D4).}
+  {Partições e chaves dos 8 tópicos em \code{evidence/D2\_D7\_topics.txt}; K1--K4 \code{[PASS]} em três seeds
+    (\code{V5\_*}).}
 
 \ddr{D3}{Janelas em event time com allowed lateness e side output para atrasados}
-  {\todo{Emerson}}
-  {\todo{processing time; descartar os atrasados; lateness maior}}
-  {\todo{Porquê não processing time? Preço de uma lateness maior (latência + estado). Porquê side output e não descartar
-    (conservação K4, auditoria). Fonte: \cite{akidau2015dataflow}}}
-  {\todo{testes públicos (\code{test\_window\_stays\_open\_during\_allowed\_lateness}); K2, K3}}
+  {Janelas tumbling de 30\,s por atleta, definidas pelo \code{ts} do dispositivo; fecham quando a watermark (D4)
+    passa 20\,s do seu fim. Cada leitura é \code{dup} (o seu slot de 500\,ms já foi contado), \code{late} (a janela já
+    fechou) ou \code{ok}, por esta ordem. As \code{late} vão para \code{nazare.telemetry.late}.}
+  {(i) processing time; (ii) descartar as atrasadas; (iii) uma lateness maior (p.ex.\ 60\,s).}
+  {Com (i), a janela de uma leitura dependia do atraso da rede, e um replay depois de um crash dava outras
+    contagens; em event time depende só do dado \cite{akidau2015dataflow}. A lateness troca latência e memória por
+    completude: com 20\,s, os atrasos de 2--12\,s ainda contam e os de 60--75\,s não. Com (iii), cada linha e cada
+    \code{signal\_lost} (D11) saíam 40\,s mais tarde e havia mais janelas abertas. Com (ii) não se distinguia uma
+    leitura atrasada de uma perdida: o side output mantém a conta $\mathit{contadas}+\mathit{late}=\mathit{enviadas}$
+    e deixa auditar. O \code{dup} decide-se primeiro para que a cópia de uma leitura já contada não vá também para o
+    side output.}
+  {11 testes de janelas; K2--K4 \code{[PASS]} em três seeds: na 2026, 159 janelas iguais à referência e
+    $9458+52=9510$ enviadas (\code{evidence/V5\_*}).}
 
 \ddr{D4}{Watermark a partir do progresso por partição; a boia como relógio extra}
-  {\todo{Emerson}}
-  {\todo{máximo em vez de mínimo; watermark por atleta; sem regra de idle}}
-  {\todo{Porquê o mínimo? O que corre mal no catch-up após restart se uma partição se adiantou?
-    Últimas janelas da heat sem a boia. Partição silenciosa e regra de idle; o atleta silencioso partilha partição.
-    Fonte: \cite{akidau2013millwheel,li2008outoforder}}}
-  {\todo{\code{test\_crash\_and\_replay} com \code{replay\_jitter\_ms}; K3}}
+  {A watermark é o \emph{mínimo}, sobre as partições ativas (4 de telemetria e a da boia), do maior \code{ts} visto em
+    cada uma, e nunca recua. Uma partição já lida até ao fim e calada há 2\,s fica \emph{idle} e não conta. Uma
+    partição de telemetria mais de 5\,s à frente da mais atrasada espera por ela.}
+  {(i) o máximo; (ii) uma watermark por atleta; (iii) o mínimo sem idle; (iv) só a telemetria.}
+  {O mínimo é o único valor até ao qual todas as partições já chegaram: a low watermark
+    \cite{akidau2013millwheel,li2008outoforder}. Depois de um restart, o atraso é lido em lotes, uma partição de cada
+    vez: com (i), a que se adiantasse fechava janelas com leituras ainda por ler nas outras, que passavam a
+    \code{late}. O mínimo tem o erro contrário: se ficar muito para trás, uma leitura que devia ser \code{late} ainda
+    encontra a janela aberta; por isso a espera limita o avanço a 5\,s. Com (iii), uma partição calada 45\,s parava todas
+    as janelas e alarmes. Com (iv), no fim da heat ninguém fazia avançar o relógio e as últimas janelas não fechavam; a
+    boia continua a enviar e fecha-as. Com (ii), o relógio do atleta calado parava, e a sua janela vazia (D11) nunca
+    saía.}
+  {15 testes; \code{check\_other\_seeds} em 7 seeds com e sem crash (\code{V2\_engine.txt}); E1: motor morto 41\,s e
+    K3 com 27 \code{late} em 27. Limite: se o motor só voltar depois da heat, as \code{late} da última janela podem
+    contar.}
 
 \ddr{D5}{Leaderboard como merge insensível à ordem sobre \code{(ride\_id, rev)}}
-  {\todo{Emerson}}
-  {\todo{aplicar pela ordem de chegada; last-write-wins por timestamp}}
-  {\todo{Porque não se pode confiar na ordem de chegada (2 partições, revisões que se ultrapassam)?
-    As três propriedades: comutativa, associativa, idempotente. Fonte: \cite{shapiro2011crdt,helland2012idempotence}}}
-  {\todo{\code{test\_merge\_is\_order\_insensitive}; K1}}
+  {Por cada onda guarda-se só a maior versão vista, $s \leftarrow \max(s, m)$, comparando por ordem \code{rev},
+    \code{score\_x10} e \code{valid}: o \code{rev} decide e os outros só desempatam. A
+    classificação calcula-se deste estado, e só se publicam as linhas que mudam.}
+  {(i) a última a chegar ganha; (ii) a de maior \code{ts} ganha; (iii) guardar todas as revisões.}
+  {A ordem de chegada não é de confiança: o tópico tem duas partições sem ordem entre elas, o simulador entrega a
+    rev~2 antes da rev~1, e depois de um crash o motor relê as notas do início. Com (i), uma nota já corrigida
+    voltava ao valor antigo. O \code{ts} é o fim da onda, igual em todas as revisões, e por isso (ii) não as ordena.
+    O merge precisa de três propriedades, e o máximo tem-nas: \emph{comutativo} (a ordem não interessa),
+    \emph{associativo} (o agrupamento em lotes não interessa) e \emph{idempotente} (repetir não muda nada). É um
+    semirreticulado, a base dos CRDT de estado \cite{shapiro2011crdt}. (iii) dava o mesmo resultado com mais memória.}
+  {11 testes, um deles com as 5040 ordens de 7 mensagens; K1 \code{[PASS]} em três seeds (\code{V5\_*}) e depois
+    de um crash (\code{E1.md}).}
 
 \ddr{D6}{At-least-once com estado idempotente em vez de exactly-once transacional}
-  {\todo{Emerson}}
-  {\todo{transações Kafka (exactly-once); at-most-once}}
-  {\todo{Onde exatamente nasce o duplicado após um crash (entre flush e commit) e que mecanismo o neutraliza em cada etapa:
-    leaderboard idempotente, registo de janelas fechadas + bitmask, chaves determinísticas (compaction, InfluxDB).
-    Low-water mark: commitar o offset que já não é preciso. \code{acks} do telegraf-edge. Fonte: \cite{helland2012idempotence,akidau2013millwheel}}}
-  {\todo{E1, E3; \code{test\_crash\_and\_replay}}}
+  {O motor publica as saídas, espera pela confirmação (\code{acks=all}) e só depois faz commit, não do offset lido
+    mas do low-water: o menor de que ainda precisa. Há um só motor por consumer group.}
+  {(i) transações Kafka; (ii) commit antes de processar; (iii) commit do offset lido.}
+  {O duplicado nasce num crash \emph{entre o flush e o commit}: as saídas já estão no Kafka, os offsets não, e a
+    entrada é relida. Cada etapa neutraliza-o \cite{helland2012idempotence}: nas janelas, a máscara dos slots,
+    recuperada do tópico compactado (D7), transforma a leitura repetida em \code{dup}; no leaderboard, o merge (D5);
+    nas saídas, a chave e o valor são os mesmos (D12), e a cópia sobrepõe-se na compactação e no InfluxDB (D9). Com
+    (iii) perdiam-se as leituras das janelas abertas, que só existem em memória: confirma-se o menor offset ainda por
+    guardar \cite{kreps2011kafka}. (ii) perde dados. (i) só cobre Kafka$\to$Kafka; o Telegraf repete escritas, e a
+    idempotência seria precisa na mesma.}
+  {E1: motor morto com 558 mensagens por confirmar, $4312$ contadas antes $+\,5171$ depois $=9483$, \code{verify} todo
+    \code{[PASS]}. E3: offsets a zero, 0 \code{ok}, 9511 \code{dup} e conteúdo igual (\code{E1.md}, \code{E3.md}).}
 
 \ddr{D7}{Tópicos compactados para estado derivado}
-  {\todo{Gonçalo}}
-  {\todo{retenção por tempo (\code{delete}) para tudo}}
-  {\todo{Garantia da compaction (pelo menos o último valor por chave) e o que não garante (não é imediata).
-    Porque é que o segmento ativo pode esconder valores antigos (\code{segment.ms}, \code{min.cleanable.dirty.ratio}).
-    Fonte: \cite{wang2015kafka}}}
-  {\todo{}}
+  {Janelas, late e leaderboard são compactados, com segmentos de 60\,s (\code{segment.ms}) e limpeza
+    agressiva (\code{min.cleanable.\allowbreak dirty.ratio} 0,01); os tópicos de eventos usam \code{delete}.}
+  {(i) \code{delete} em todos; (ii) compactar também a telemetria.}
+  {A compactação garante que fica \emph{pelo menos} o último valor de cada chave \cite{wang2015kafka}: quem lê do
+    início (o motor ao arrancar recupera as máscaras das janelas fechadas; o \code{verify}) recebe o estado sem a
+    história. Não garante que os valores antigos saiam, nem quando: o cleaner só trabalha em segmentos fechados e
+    o segmento ativo nunca é compactado. Até o segmento rodar, um leitor vê várias versões de uma chave e fica com
+    a última. Com (i) o estado perdia-se com a retenção; com (ii) cada atleta ficava só com a última leitura.}
+  {Depois de uma heat, o leaderboard tinha 74 offsets e só 9 mensagens para 8 chaves: o segmento fechado foi
+    compactado e o ativo guardava uma segunda versão do \code{a06}, ainda visível 150\,s depois
+    (\code{evidence/D2\_D7\_topics.txt}).}
 
 \ddr{D8}{Três zonas de rede}
-  {\todo{Gonçalo: tabela serviço $\rightarrow$ zonas}}
-  {\todo{uma rede única; uma rede por serviço}}
-  {\todo{Que serviço pertence a que zona e porquê. O que prova o probe (alcançabilidade TCP a partir da zona field)
-    e o que não prova (autenticação, tráfego dentro da mesma zona, portas no host). Fonte: \cite{rose2020zerotrust}}}
-  {\todo{\code{evidence/A\_probe.json}}}
+  {\code{field} (simulador, probe), \code{stream} (motor, telegrafs, \code{kafka-init}) e \code{storage} (InfluxDB,
+    Grafana, explorer, webhook, jobs); as pontes são o \code{kafka} e o \code{telegraf-ingest}; a \code{field} é
+    \code{internal}.}
+  {(i) uma rede única; (ii) uma rede por par de serviços; (iii) as três zonas \code{internal}.}
+  {Um contentor só resolve e alcança quem partilha uma rede com ele, por isso a rede é a fronteira de confiança:
+    um contentor comprometido pode atacar os vizinhos da mesma rede \cite{nam2020bastion}, e assim um produtor
+    comprometido só vê o broker \cite{rose2020zerotrust}. Com (i) o simulador chegava ao InfluxDB;
+    (ii) complica sem ganho; com (iii) o InfluxDB não descarregava os plugins e o Docker não publicava as portas.
+    O probe prova que da \code{field} só \code{kafka:9092} é alcançável; \textbf{não} prova autenticação
+    (PLAINTEXT), nem o que se passa dentro de uma zona, nem o acesso a partir do anfitrião.}
+  {Probe 7/7 \code{as\_designed} com os serviços a correr; o motor resolve a partir da \code{stream} e não da
+    \code{field} (\code{evidence/A\_probe.json}, \code{A\_dns.txt}, \code{V3\_ps.txt}).}
 
 \ddr{D9}{Identidade dos pontos no InfluxDB, timestamps e escolha de tags}
-  {\todo{Gonçalo}}
-  {\todo{}}
-  {\todo{Que mensagens se sobrescrevem (duplicados de telemetria, janelas, late) e quais não devem (revisões de
-    \code{ride\_score} com o mesmo \code{ts}?). Tag vs. field (cardinalidade). Porque é que o leaderboard usa a hora de chegada.
-    Fonte: \cite{pelkonen2015gorilla}}}
-  {\todo{I1--I3; consulta a \code{ride\_score} de um atleta}}
+  {Timestamp = tempo do evento (\code{ts}; \code{window\_start} nas janelas), exceto no leaderboard (hora de
+    chegada). Tags só para identificadores (atleta, heat, onda, boia, fase); medidas e \code{status} são fields.}
+  {(i) hora de chegada em tudo; (ii) \code{ts} no leaderboard; (iii) \code{rev} como tag.}
+  {No InfluxDB 3 as tags são colunas que, com o timestamp, formam a chave primária. Com o tempo do evento, um
+    duplicado, um replay ou uma reentrega escrevem o mesmo ponto, que se sobrescreve: a escrita é idempotente
+    \cite{helland2012idempotence}; com (i) cada cópia seria uma linha. O leaderboard \emph{não} deve sobrescrever:
+    a última linha por atleta é a classificação. Nas revisões de \code{ride\_score} fica a última que
+    \emph{chega}; (iii) mudava o contrato, e a classificação vem do motor (D5). Uma medida como tag criaria pontos
+    novos em vez de sobrescrever.}
+  {4710 linhas para 4719 leituras (duplicados sobrescritos); I1--I3 \code{[PASS]} em três seeds; E4: a heat
+    publicada duas vezes deixou todas as tabelas iguais (\code{evidence/V5\_*}, \code{E4\_snapshot.txt}).}
 
 \ddr{D10}{Um consumer group do Telegraf por tópico; \code{max\_undelivered\_messages}}
-  {\todo{Gonçalo}}
-  {\todo{um único group para todos os inputs}}
-  {\todo{O que acontece aos acknowledgements enquanto o InfluxDB está em baixo? O que fariam dois inputs a partilhar um group
-    (rebalance, partições divididas entre parsers diferentes)? Fonte: \cite{kreps2011kafka}}}
-  {\todo{E2}}
+  {Sete inputs, cada um com o seu group e um limite pelo volume (telemetria 2000, janelas 1000, boia, late e
+    platform 500, notas e leaderboard 200). O \code{nazare.heat.control} não é ingerido: só o motor o consome, e o
+    contrato 4.4 não lhe define medição.}
+  {(i) um group para todos; (ii) sem limite.}
+  {O Telegraf só confirma um offset depois de escrever no InfluxDB. Com o InfluxDB em baixo nada é confirmado,
+    cada input pára no seu limite e o Kafka guarda o resto; depois retoma do offset confirmado
+    \cite{kreps2011kafka}. O limite protege a memória: a soma (4900) fica abaixo do buffer do agente (50000), e nada
+    é descartado. O lag não mostra o limite, porque conta também o que foi lido sem confirmar. Com (i), um input a
+    entrar, sair ou falhar provocava um rebalance que parava todos, e dois inputs do mesmo tópico dividiriam as
+    partições.}
+  {E2: 27 escritas falhadas, nenhuma descartada, lag 87$\to$2954 e de volta em 7\,s; E2b: a telemetria parou com
+    $\approx$2000 por confirmar e $\approx$890 ficaram no Kafka (\code{evidence/E2*}).}
 
 \ddr{D11}{Desenho dos alarmes, em particular o atleta silencioso}
-  {\todo{Gonçalo: severidades, \code{trigger\_count}}}
-  {\todo{alarme sobre o último valor; deadman check}}
-  {\todo{Porque é que uma regra acionada por escrita nunca dispara quando os dados param? Como a janela vazia resolve, e o seu custo.
-    Comportamento observado do plugin (payload, alertas repetidos).}}
-  {\todo{\code{evidence/V6\_webhook.txt}; A1--A3}}
+  {Três triggers \textit{data-write} do \code{threshold\_deadman\_\allowbreak checks}: \code{hr\_critical} (FC $>$ 185,
+    10 seguidas), \code{signal\_lost} (\code{count} $<$ 20 em \code{athlete\_\allowbreak window}) e
+    \code{hs\_advisory} (\code{hs\_m} $>$ 8, 3 seguidas), enviados ao webhook pelo \code{notifier}.}
+  {(i) \code{signal\_lost} como deadman agendado; (ii) alarmes sobre o último valor; (iii) alarmes no motor.}
+  {Um trigger de escrita só corre quando há escrita: um atleta que se cala nunca é avaliado. (i) também falha:
+    o deadman vê a \emph{tabela}, e os outros atletas continuam a escrever. A janela vazia torna a ausência num
+    dado: quando a watermark fecha a janela \cite{akidau2015dataflow}, o motor publica \code{count=0}. Custa
+    latência (40 a 70\,s) e depende do motor. O plugin conta violações seguidas por série (com a tag
+    \code{phase}, um desvio a ``of one athlete'': em 402 cenários nenhuma sequência crítica mudou de fase), pela
+    ordem de escrita e em memória, e recomeça depois de cada alerta: uma queda longa alerta a cada 10 leituras (24 dão 2 alertas) e
+    um replay volta a alertar. O webhook recebe só \code{\{"message": "<texto>"\}}, com o nível, o alarme, o
+    valor e a série.}
+  {Arranque limpo: 5 alertas; E2: chegaram num lote quando o InfluxDB voltou; E4: 5$\to$9, os da segunda cópia na
+    6.ª e 16.ª leituras (\code{evidence/V6\_webhook.txt}, \code{E4\_webhook.txt}).}
 
 \ddr{D12}{Aritmética inteira nas estatísticas das janelas}
-  {\todo{Emerson}}
-  {\todo{somar \code{float} diretamente}}
-  {\todo{Porque é que a ordem de chegada muda uma média em vírgula flutuante (soma não associativa) e porque importa aqui
-    (saída determinística, chave/valor iguais num replay). Fonte: \cite{goldberg1991floating}}}
-  {\todo{\code{test\_counts\_and\_stats\_are\_exact}; replay produz valores idênticos}}
+  {Cada valor passa a inteiro na escala das suas casas decimais (velocidade $\times100$, batimento $\times10$,
+    aceleração $\times100$). Somas e máximos são inteiros, e a média faz uma só divisão, no fecho. Numa janela vazia,
+    as estatísticas são \code{null}.}
+  {(i) somar \code{float}; (ii) \code{decimal.Decimal}; (iii) ordenar as leituras antes de somar.}
+  {Cada soma em vírgula flutuante arredonda, e o erro depende da ordem: $(0.1+0.2)+0.3 \neq 0.1+(0.2+0.3)$
+    \cite{goldberg1991floating}. As partições intercalam-se de forma diferente em cada execução e em cada replay, por
+    isso com (i) a mesma janela podia dar médias diferentes no último bit. Aqui importa porque a idempotência (D6)
+    conta com a cópia ser \emph{igual} ao original: senão, o valor guardado numa janela dependia de ter havido ou não um
+    crash. A soma de inteiros é exata em qualquer ordem. (ii) também era exato, mas mais lento e sem conversão direta para JSON; (iii) obrigava a
+    guardar todas as leituras da janela.}
+  {\code{test\_counts\_and\_stats\_are\_exact}; as 720 ordens de 6 leituras dão a mesma média, e em \code{float} não;
+    E3: conteúdo das janelas igual antes e depois de reler tudo.}
 
 \ddr{D13}{Contentores, imagens fixas, segredos e plataforma como código}
-  {\todo{Gonçalo}}
-  {\todo{criar BD/alarmes/dashboard à mão; tags \code{latest}; token no repositório}}
-  {\todo{Que riscos cobre cada escolha? O que se perderia ou seria irreproduzível se fosse feito à mão? Custo na defesa.
-    Token via \code{token.env} no Grafana: aceitável aqui, e o que faríamos em produção. Fonte: \cite{merkel2014docker}}}
-  {\todo{clean-start proof; \code{docker compose images}; dois \code{up} seguidos}}
+  {Um contentor por componente, com as versões da secção 3.1; \code{unless-stopped} e ordem de arranque por
+    \code{service\_completed\_\allowbreak successfully}; o token só em quem fala com o InfluxDB; três jobs
+    idempotentes; o dashboard é um ficheiro provisionado.}
+  {criar base de dados, alarmes ou dashboard à mão; tags \code{latest}; o token no repositório.}
+  {Versões fixas e digests registados dão rastreabilidade (a falta de versões fixas é o defeito mais comum nos
+    Dockerfiles públicos, 28,6\,\% \cite{cito2017docker}); o token fora do repositório limita a exposição; jobs
+    idempotentes e dashboard em ficheiro fazem do arranque uma função do repositório \cite{merkel2014docker}. O que
+    fosse feito à mão perdia-se com \code{down -v} e não se repetia na defesa. O token chega ao Grafana por variável de ambiente: aceitável aqui, porque o \code{token.env} é gerado
+    localmente, não vai para o repositório e as portas só abrem em localhost; em produção, um gestor de segredos,
+    rotação e um token só de leitura para o Grafana (o Core só tem tokens de administração). Riscos que ficam:
+    imagens por tag (\code{1.40} já resolve para 1.40.4) e plugins \code{gh:} e pacotes por fixar. Não mudámos
+    nenhuma versão.}
+  {Arranque limpo numa cópia como o zip: dois \code{up} com os jobs \code{exit 0}, dashboard sem login, seed 11 com
+    K1--K4, I1--I3, A1--A3 e G1 \code{[PASS]}; versões registadas (\code{evidence/D\_*}, \code{V4\_*}, \code{V6\_*}).}
 
-% -------------------------------------------------------------------------------------
-\section{Experiências de resiliência}
-\resp{E1, E3: Emerson; E2, E4: Gonçalo}
-Protocolo: hipótese (escrita antes) $\rightarrow$ estado estável $\rightarrow$ perturbação $\rightarrow$ observação $\rightarrow$ conclusão.
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}lXXX@{}}
-\toprule
-ID & Hipótese & Observação & Conclusão \\
-\midrule
-E1 & \todo{matar o engine a meio} & & \\
-E2 & \todo{parar o InfluxDB 60 s} & & \\
-E3 & \todo{reset de offsets da telemetria} & & \\
-E4 & \todo{à nossa escolha} & & \\
-\bottomrule
-\end{tabularx}
-\caption{Experiências E1--E4. Comandos, logs e saídas do \code{verify} em \code{evidence/}.}
-\end{table}
-
-% -------------------------------------------------------------------------------------
-\section{Índice de evidências}
-\resp{ambos}
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\toprule
-Ficheiro em \code{evidence/} & O que prova \\
-\midrule
-\code{A\_probe.json} & isolamento das zonas (Checkpoint A, D8) \\
-\code{V2\_engine.txt} & testes públicos e outras seeds (Checkpoint B) \\
-\code{V5\_verify\_seed*.txt} & K1--K4, I1--I3 (Checkpoint C) \\
-\code{V6\_webhook.txt} & alarmes recebidos (D11) \\
-\todo{completar} & \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-% -------------------------------------------------------------------------------------
-\section{Limitações}
-\resp{ambos}
-\todo{O que a plataforma NÃO garante: Kafka num só nó (sem replicação); exactly-once só ``efetivo'' (idempotência);
-leituras com atraso > lateness perdem-se para as janelas; alarmes podem repetir; segurança (PLAINTEXT, token no ambiente);
-watermark depende de relógios dos dispositivos; \ldots}
-
-% -------------------------------------------------------------------------------------
-\bibliographystyle{plain}
+\bibliographystyle{abbrvnat}
 \bibliography{refs}
 
 \end{document}
